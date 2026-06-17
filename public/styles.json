@@ -9,134 +9,15 @@
       "tiles": ["./tiles/{z}/{x}/{y}.jpg"],
       "tileSize": 256,
       "minzoom": 0,
-      "maxzoom": 0,
-      "coordinates": [
-        [0, 0],
-        [3525, 0],
-        [3525, -2475],
-        [0, -2475]
-      ]
-    },
-    "locations": {
-      "type": "geojson",
-      "data": {
-        "type": "FeatureCollection",
-        "features": [
-          {
-            "type": "Feature",
-            "geometry": {
-              "type": "Point",
-              "coordinates": [-2.739057451894581, 63.493204697479]
-            },
-            "properties": {
-              "id": "1",
-              "name": "Rivendell",
-              "type": "city",
-              "description": "Hidden valley of the Elves"
-            }
-          },
-          {
-            "type": "Feature",
-            "geometry": {
-              "type": "Point",
-              "coordinates": [-73.0296620525403, 57.45496868603871]
-            },
-            "properties": {
-              "id": "2",
-              "name": "Shire",
-              "type": "region",
-              "description": "Home of the Hobbits"
-            }
-          },
-          {
-            "type": "Feature",
-            "geometry": {
-              "type": "Point",
-              "coordinates": [67.87164138193256, -47.547159180245174]
-            },
-            "properties": {
-              "id": "3",
-              "name": "Mount Doom",
-              "type": "landmark",
-              "description": "The fires of Mount Doom"
-            }
-          },
-          {
-            "type": "Feature",
-            "geometry": {
-              "type": "Point",
-              "coordinates": [-21.800405519261233, -10.124955215980023]
-            },
-            "properties": {
-              "id": "1756346482820",
-              "name": "Isengard",
-              "type": "city",
-              "description": "A new location"
-            }
-          },
-          {
-            "type": "Feature",
-            "geometry": {
-              "type": "Point",
-              "coordinates": [-77.14388874282882, 61.01979493079034]
-            },
-            "properties": {
-              "id": "1756346594411",
-              "name": "Hobbiton",
-              "type": "city",
-              "description": "A new location"
-            }
-          },
-          {
-            "type": "Feature",
-            "geometry": {
-              "type": "Point",
-              "coordinates": [-51.16954945562705, 63.014491269217444]
-            },
-            "properties": {
-              "id": "1756346634929",
-              "name": "Bree",
-              "type": "city",
-              "description": "A new location"
-            }
-          }
-        ]
-      }
+      "maxzoom": 0
     }
   },
   "layers": [
     {
       "id": "background",
       "type": "background",
-      "paint": {
-        "background-color": "#000"
-      }
+      "paint": { "background-color": "#000" }
     },
-    {
-      "id": "middleearth",
-      "type": "raster",
-      "source": "middleearth"
-    },
-
-    {
-      "id": "location-labels",
-      "type": "symbol",
-      "source": "locations",
-      "layout": {
-        "text-field": ["get", "name"],
-        "text-font": ["Open Sans Bold"],
-        "text-size": ["interpolate", ["linear"], ["zoom"], -2, 12, 2, 18],
-        "text-anchor": "bottom",
-        "text-offset": [0, 0],
-        "text-allow-overlap": false,
-        "text-ignore-placement": false,
-        "text-transform": "uppercase"
-      },
-      "paint": {
-        "text-color": "#FFFFFF",
-        "text-halo-color": "#000000",
-        "text-halo-width": 1
-      }
-    }
+    { "id": "middleearth", "type": "raster", "source": "middleearth" }
   ]
 }

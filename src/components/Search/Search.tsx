@@ -1,24 +1,34 @@
+"use client";
+
 import { ChangeEvent, useState } from "react";
-
-import { useMap, MapLocation } from "@/context/MapProvider";
-
+import { useMapStore, type MapLocation } from "@/lib/stores/mapStore";
 import styles from "./Search.module.scss";
 
+/**
+ * Search component — uses mapStore.locations and mapStore.flyTo.
+ *
+ * The flyTo pattern: instead of holding a ref to the MapLibre instance
+ * in the store (which would break SSR), we call `flyTo()` on the store
+ * which sets `pendingFlyTo`. The Map component consumes this in a
+ * useEffect on its next render cycle.
+ */
 export const Search = () => {
-  const { locations, mapRef } = useMap();
+  const locations = useMapStore((s) => s.locations);
+  const flyTo = useMapStore((s) => s.flyTo);
   const [input, setInput] = useState<string>("");
   const [filteredLocations, setFilteredLocations] = useState<MapLocation[]>([]);
   const [isInputFocused, setIsInputFocused] = useState(false);
 
   const handleSearchChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setInput(event.target.value);
-    if (input?.length > 2) {
+    const value = event.target.value;
+    setInput(value);
+    if (value.length > 2) {
       setFilteredLocations(
         locations.filter((location) =>
           location.name
             ?.toLocaleLowerCase()
-            .startsWith(input.toLocaleLowerCase())
-        )
+            .startsWith(value.toLocaleLowerCase()),
+        ),
       );
     } else {
       setFilteredLocations([]);
@@ -26,11 +36,13 @@ export const Search = () => {
   };
 
   const handleLocationClick = (location: MapLocation) => {
-    mapRef?.current?.flyTo({
-      center: location.coordinates,
-      zoom: 2,
-    });
-
+    if (location.coordinates) {
+      flyTo({
+        longitude: location.coordinates[0],
+        latitude: location.coordinates[1],
+        zoom: 2,
+      });
+    }
     setInput(location.name || "");
     setFilteredLocations([]);
     setIsInputFocused(false);

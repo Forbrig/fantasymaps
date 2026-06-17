@@ -1,36 +1,123 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FantasyMaps
 
-## Getting Started
+An open-source platform for exploring, annotating, and authoring fantasy maps in the browser. Built with Next.js 15, MapLibre GL, and Supabase.
 
-First, run the development server:
+## Quick Start
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+### Prerequisites
+
+- Node.js 20+ (or [Bun](https://bun.sh) 1.3+, recommended)
+- A Supabase project (free tier — sign up at [supabase.com](https://supabase.com))
+
+### Setup
+
+1. **Clone and install:**
+
+   ```bash
+   git clone https://github.com/Forbrig/fantasymaps.git
+   cd fantasymaps
+   bun install
+   ```
+
+2. **Configure environment variables:**
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+   Edit `.env.local` and fill in the values from your Supabase project dashboard (Project Settings → API):
+
+   - `NEXT_PUBLIC_SUPABASE_URL` — your project URL
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — the anon public key (safe for the browser)
+   - `SUPABASE_SERVICE_ROLE_KEY` — the service-role key (server-only, never expose)
+   - `NEXT_PUBLIC_SITE_URL` — `http://localhost:3000` for local dev
+
+3. **Run the database migration:**
+
+   Open the Supabase SQL Editor and paste the contents of `supabase/migrations/00001_init.sql`. Click Run. This creates the `profiles` table, enables Row-Level Security, and installs a trigger that auto-creates a profile when a user signs up.
+
+4. **Start the dev server:**
+
+   ```bash
+   bun run dev
+   ```
+
+   Open [http://localhost:3000](http://localhost:3000) to see the app.
+
+## Scripts
+
+| Script | Description |
+| --- | --- |
+| `bun run dev` | Start the dev server with Turbopack |
+| `bun run build` | Production build |
+| `bun run start` | Start the production server |
+| `bun run lint` | Run ESLint |
+| `bun run typecheck` | Run `tsc --noEmit` to check types |
+| `bun run test:unit` | Run unit tests once (Vitest) |
+| `bun run test:watch` | Run unit tests in watch mode |
+| `bun run test:coverage` | Run unit tests with coverage report |
+
+## Project Structure
+
+```
+fantasymaps/
+├── .github/workflows/ci.yml         # Lint + typecheck + test + build on every PR
+├── .env.example                     # Template for env vars (committed)
+├── .env.local                       # Real env vars (gitignored)
+├── next.config.ts                   # Vercel-ready config with CSP headers
+├── supabase/
+│   └── migrations/                  # Numbered SQL migrations
+│       └── 00001_init.sql           # Phase 0: profiles table + RLS + trigger
+├── src/
+│   ├── app/                         # Next.js App Router
+│   │   ├── layout.tsx
+│   │   ├── page.tsx                 # Home page (map + search + selected location)
+│   │   └── editor/page.tsx          # Map editor
+│   ├── components/
+│   │   ├── Map/                     # MapLibre wrapper
+│   │   ├── Search/                  # Search bar with autocomplete
+│   │   ├── MapEditor/               # Drag-and-drop location editor
+│   │   └── Providers/               # react-map-gl provider
+│   ├── lib/
+│   │   ├── supabase/
+│   │   │   ├── client.ts            # Browser Supabase client
+│   │   │   └── server.ts            # Server Supabase client (Server Components, Actions)
+│   │   ├── stores/
+│   │   │   ├── mapStore.ts          # Zustand store (replaces old MapProvider context)
+│   │   │   └── uiStore.ts           # UI-only state (sidebar toggle, etc.)
+│   │   └── utils/
+│   │       └── cn.ts                # Classname helper
+│   └── types/
+└── tests/
+    ├── setup.ts                     # Vitest setup (jest-dom, matchMedia mock)
+    └── unit/
+        └── stores/
+            ├── mapStore.test.ts     # 10 tests for the map store
+            └── uiStore.test.ts      # 2 tests for the UI store
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Deployment
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The app deploys to [Vercel](https://vercel.com) (free tier). The old GitHub Pages workflow has been removed because the app now uses Server Components and Server Actions, which require a Node.js runtime.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+To deploy:
 
-## Learn More
+1. Push the repo to GitHub.
+2. Go to [vercel.com/new](https://vercel.com/new) and import the repo.
+3. In the Vercel project settings, add the same environment variables as in `.env.local`.
+4. Deploy. Vercel will run `bun run build` automatically.
 
-To learn more about Next.js, take a look at the following resources:
+## Phase 0 — What Changed
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+This README documents the state after **Phase 0 (Foundation & Refactor)**. Key changes from the original prototype:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Supabase integration**: browser + server client factories, profiles table with RLS, auto-create-on-signup trigger
+- **Zustand stores**: replaced the old React Context `MapProvider` with `mapStore` (selective subscriptions, no re-render storms)
+- **Vitest**: unit tests for stores, jsdom environment, `@testing-library/jest-dom` matchers
+- **GitHub Actions CI**: lint → typecheck → unit tests → build on every PR
+- **Vercel-ready config**: removed `output: "export"`, added strict CSP headers, `next/image` with Supabase Storage domain
+- **Removed**: old GitHub Pages workflow, `basePath`/`assetPrefix` (Vercel doesn't need them)
 
-## Deploy on Vercel
+## License
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+MIT
