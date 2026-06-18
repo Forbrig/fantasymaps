@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMapStore } from "@/lib/stores/mapStore";
+import { useBookmarksStore } from "@/lib/stores/bookmarksStore";
 import { SEED_PLACES } from "@/types/place";
 import type { PlaceCategory } from "@/types/place";
 import styles from "./LeftPanel.module.scss";
@@ -19,24 +20,28 @@ const CATEGORIES: { key: PlaceCategory; label: string }[] = [
 ];
 
 /**
- * LeftPanel — desktop-only panel with layer filters and legend.
+ * LeftPanel — desktop-only panel with layer filters, bookmarks, and legend.
  *
- * Phase 1 issue #15 (left panel of the 3-column desktop layout).
- * The layer toggles don't do anything yet — they'll be wired up in
- * Phase 2 (issue #16, zoom-based layer visibility).
+ * Phase 1: layer checkboxes (decorative).
+ * Phase 2: bookmarks list (issue #20), layer checkboxes wired to store.
  */
 export function LeftPanel() {
-  const [enabledCategories, setEnabledCategories] = useState<Set<PlaceCategory>>(
-    new Set(SEED_PLACES.map((p) => p.category)),
+  const enabledCategories = useMapStore((s) => s.enabledCategories);
+  const toggleCategory = useMapStore((s) => s.toggleCategory);
+  const selectPlace = useMapStore((s) => s.selectPlace);
+  const flyTo = useMapStore((s) => s.flyTo);
+  const bookmarks = useBookmarksStore((s) => s.bookmarks);
+  const removeBookmark = useBookmarksStore((s) => s.removeBookmark);
+
+  const bookmarkedPlaces = SEED_PLACES.filter((p) =>
+    bookmarks.includes(p.id),
   );
 
-  const toggleCategory = (cat: PlaceCategory) => {
-    setEnabledCategories((prev) => {
-      const next = new Set(prev);
-      if (next.has(cat)) next.delete(cat);
-      else next.add(cat);
-      return next;
-    });
+  const handleBookmarkClick = (placeId: string) => {
+    const place = SEED_PLACES.find((p) => p.id === placeId);
+    if (!place) return;
+    selectPlace(placeId);
+    flyTo({ longitude: place.lng, latitude: place.lat, zoom: 1.5 });
   };
 
   return (
@@ -56,6 +61,37 @@ export function LeftPanel() {
             </label>
           ))}
         </div>
+      </div>
+
+      <div className={styles.section}>
+        <h3 className={styles.sectionTitle}>Bookmarks ({bookmarkedPlaces.length})</h3>
+        {bookmarkedPlaces.length === 0 ? (
+          <p className={styles.hint}>
+            Bookmark places from the sidebar to see them here.
+          </p>
+        ) : (
+          <div className={styles.bookmarkList}>
+            {bookmarkedPlaces.map((place) => (
+              <div
+                key={place.id}
+                className={styles.bookmarkItem}
+                onClick={() => handleBookmarkClick(place.id)}
+              >
+                <span className={styles.bookmarkName}>{place.name}</span>
+                <button
+                  className={styles.bookmarkRemove}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeBookmark(place.id);
+                  }}
+                  aria-label={`Remove bookmark for ${place.name}`}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className={styles.section}>

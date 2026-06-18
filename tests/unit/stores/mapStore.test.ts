@@ -8,10 +8,11 @@ describe("mapStore", () => {
       zoom: 0,
       cursor: "default",
       selectedPlaceId: null,
-      selectedLocation: null,
-      selectedLocationDescription: null,
-      selectedLocationType: null,
       places: [],
+      enabledCategories: new Set([
+        "city", "town", "village", "landmark",
+        "ruin", "dungeon", "region", "mountain", "river",
+      ]),
       pendingFlyTo: null,
     });
   });
@@ -95,25 +96,20 @@ describe("mapStore", () => {
     expect(callCount).toBe(2);
   });
 
-  // Legacy compat tests (for the old selection fields still in the store)
-  it("sets and clears selectedLocation (legacy)", () => {
-    useMapStore.getState().setSelectedLocation("Eldoria");
-    expect(useMapStore.getState().selectedLocation).toBe("Eldoria");
-    useMapStore.getState().setSelectedLocation(null);
-    expect(useMapStore.getState().selectedLocation).toBeNull();
+  // ─── Layer filtering tests (Phase 2) ───
+  it("toggles a category via toggleCategory", () => {
+    expect(useMapStore.getState().enabledCategories.has("city")).toBe(true);
+    useMapStore.getState().toggleCategory("city");
+    expect(useMapStore.getState().enabledCategories.has("city")).toBe(false);
+    useMapStore.getState().toggleCategory("city");
+    expect(useMapStore.getState().enabledCategories.has("city")).toBe(true);
   });
 
-  it("sets and clears selectedLocationDescription (legacy)", () => {
-    useMapStore.getState().setSelectedLocationDescription("The capital");
-    expect(useMapStore.getState().selectedLocationDescription).toBe("The capital");
-    useMapStore.getState().setSelectedLocationDescription(null);
-    expect(useMapStore.getState().selectedLocationDescription).toBeNull();
-  });
-
-  it("sets and clears selectedLocationType (legacy)", () => {
-    useMapStore.getState().setSelectedLocationType("city");
-    expect(useMapStore.getState().selectedLocationType).toBe("city");
-    useMapStore.getState().setSelectedLocationType(null);
-    expect(useMapStore.getState().selectedLocationType).toBeNull();
+  it("replaces enabled categories via setEnabledCategories", () => {
+    const onlyCitiesAndRegions = new Set(["city", "region"] as const);
+    useMapStore.getState().setEnabledCategories(onlyCitiesAndRegions);
+    expect(useMapStore.getState().enabledCategories.has("city")).toBe(true);
+    expect(useMapStore.getState().enabledCategories.has("region")).toBe(true);
+    expect(useMapStore.getState().enabledCategories.has("village")).toBe(false);
   });
 });

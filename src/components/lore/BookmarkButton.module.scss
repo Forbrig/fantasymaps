@@ -1,0 +1,35 @@
+.root {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(212, 135, 90, 0.15);
+  color: #d4875a;
+  border: 1px solid #d4875a;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s;
+  width: 100%;
+  justify-content: center;
+
+  &:hover {
+    background: rgba(212, 135, 90, 0.25);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #d4875a;
+    outline-offset: 2px;
+  }
+}
+
+.bookmarked {
+  background: #d4875a;
+  color: #1a2330;
+
+  &:hover {
+    background: #c2784a;
+  }
+}

@@ -30,9 +30,34 @@ export interface Place {
   tags: string[];
 }
 
-// Seed data for Phase 1 — replaced by Supabase fetch in Phase 3.
-// Six locations from Middle Earth, with lore content for the sidebar.
+/**
+ * Zoom threshold at which each category becomes visible.
+ * Phase 2 issue #16: lower zoom = more zoomed out = fewer categories shown.
+ * Higher zoom = more zoomed in = more detail visible.
+ *
+ * The map's zoom range is -2 to 2 (set in Map.tsx).
+ * - At zoom < 0: only regions + landmarks (continent view)
+ * - At zoom 0–0.5: + cities + mountains (country view)
+ * - At zoom 0.5–1: + towns + rivers (province view)
+ * - At zoom > 1: everything including villages, ruins, dungeons (local view)
+ */
+export const CATEGORY_ZOOM_THRESHOLDS: Record<PlaceCategory, number> = {
+  region: -2,        // always visible
+  landmark: -2,      // always visible
+  city: 0,           // appears at zoom 0+
+  mountain: 0,       // appears at zoom 0+
+  river: 0,          // appears at zoom 0+
+  town: 0.5,         // appears at zoom 0.5+
+  ruin: 1,           // appears at zoom 1+
+  village: 1,        // appears at zoom 1+
+  dungeon: 1,        // appears at zoom 1+
+};
+
+// Seed data for Phase 1/2 — replaced by Supabase fetch in Phase 3.
+// Expanded for Phase 2: more places across categories to make clustering
+// and zoom-based visibility meaningful.
 export const SEED_PLACES: Place[] = [
+  // ─── Regions (always visible) ───
   {
     id: "1",
     name: "Rivendell",
@@ -114,5 +139,219 @@ The village includes the famous *Green Dragon Inn* and the mill run by Sandyman.
 The **Prancing Pony** inn, run by **Barliman Butterbur**, is a famous gathering place for travelers. It was here that **Frodo Baggins** first met **Aragorn** (then known as Strider) on the night of September 29, 3018.`,
     population: 2000,
     tags: ["crossroads", "prancing-pony", "strider"],
+  },
+  // ─── Additional places for Phase 2 ───
+  {
+    id: "7",
+    name: "Minas Tirith",
+    lng: 30.5,
+    lat: -10.2,
+    category: "city",
+    loreSummary: "The White City, capital of Gondor, built into the mountainside.",
+    loreBody: `**Minas Tirith** (Sindarin for "Tower of Guard") is the capital of **Gondor**, a seven-tiered city built into the side of **Mount Mindolluin**. Each tier is surrounded by its own wall, and at the summit stands the Citadel with the White Tree of Gondor.
+
+Originally called Minas Anor, it was renamed Minas Tirith after the fall of Minas Ithil to the Nazgûl. It withstood the siege of Sauron's forces during the War of the Ring.`,
+    population: 50000,
+    foundedYear: -3320,
+    tags: ["gondor", "capital", "white-city"],
+  },
+  {
+    id: "8",
+    name: "Edoras",
+    lng: 15.3,
+    lat: -25.7,
+    category: "city",
+    loreSummary: "Capital of Rohan, home of the Golden Hall of Meduseld.",
+    loreBody: `**Edoras** is the capital of **Rohan**, the kingdom of the Horse-lords. At its center stands **Meduseld**, the Golden Hall, built by **Brego** son of **Eorl** in the year 2569 of the Third Age.
+
+The city sits atop a green hill, surrounded by a wall and a thorn hedge. It is here that Gandalf the Grey healed King Théoden from the influence of Saruman's spy, Gríma Wormtongue.`,
+    population: 12000,
+    foundedYear: 2569,
+    tags: ["rohan", "horse-lords", "golden-hall"],
+  },
+  {
+    id: "9",
+    name: "Lothlórien",
+    lng: -10.8,
+    lat: 45.2,
+    category: "region",
+    loreSummary: "The Golden Wood, realm of Galadriel and Celeborn.",
+    loreBody: `**Lothlórien** (often simply **Lórien**) is an Elven realm east of the Misty Mountains, ruled by **Galadriel** and **Celeborn**. It is the most beautiful of all Elven lands remaining in Middle Earth at the end of the Third Age.
+
+The forest is filled with **mallorn** trees with silver bark and golden leaves. The Galadhrim, the Elves of Lórien, dwell in flets (tree-platforms) high in the branches.`,
+    population: 5000,
+    tags: ["elves", "galadriel", "golden-wood"],
+  },
+  {
+    id: "10",
+    name: "Moria",
+    lng: -8.5,
+    lat: 50.3,
+    category: "dungeon",
+    loreSummary: "The Black Chasm, ancient Dwarven kingdom of Khazad-dûm.",
+    loreBody: `**Moria**, also known as **Khazad-dûm**, is the greatest of all Dwarven kingdoms, carved beneath the Misty Mountains. Founded by **Durin** the Deathless in the First Age, it was the source of **mithril**, the most precious of all metals.
+
+In the year 1980 of the Third Age, the Dwarves delved too deep and awoke a **Balrog**, a demon of the Elder Days. The Balrog slew King Durin VI, and the Dwarves abandoned Moria. It was here that Gandalf fell battling the Balrog during the Fellowship's passage.`,
+    tags: ["dwarves", "balrog", "mithril", "khazad-dum"],
+  },
+  {
+    id: "11",
+    name: "Weathertop",
+    lng: -40.2,
+    lat: 58.7,
+    category: "landmark",
+    loreSummary: "Ancient watchtower where the Witch-king stabbed Frodo.",
+    loreBody: `**Weathertop** (Sindarin: **Amon Sûl**) is a hill in the Weather Hills, once the site of a great watchtower of Arnor. The tower was destroyed in the wars with Angmar, but the hilltop remained a landmark.
+
+It was here, on October 6, 3018, that the Witch-king of Angmar stabbed Frodo with a Morgul-blade. The wound never fully healed and troubled Frodo for the rest of his life.`,
+    tags: ["arnor", "witch-king", "watchtower"],
+  },
+  {
+    id: "12",
+    name: "Osgiliath",
+    lng: 28.4,
+    lat: -12.1,
+    category: "ruin",
+    loreSummary: "Ancient capital of Gondor, destroyed in the wars with Mordor.",
+    loreBody: `**Osgiliath** (Sindarin for "Citadel of the Stars") was the ancient capital of **Gondor**, built on both banks of the River Anduin. It was the greatest city of Middle Earth in the early Third Age, but was ruined in the Kin-strife (T.A. 1437) and further destroyed by the Plague (T.A. 1636).
+
+By the War of the Ring, only ruins remained, contested between Gondor and Mordor. The city's most famous feature was the Dome of Stars, which housed the **Palantír** of Osgiliath, lost in the river during the Kin-strife.`,
+    foundedYear: -3320,
+    tags: ["gondor", "ruins", "anduin", "palantir"],
+  },
+  {
+    id: "13",
+    name: "Fangorn Forest",
+    lng: -5.7,
+    lat: 20.8,
+    category: "region",
+    loreSummary: "Ancient forest home of the Ents and their shepherd Treebeard.",
+    loreBody: `**Fangorn Forest** is the last remnant of the great forests of the Elder Days. It is home to **Treebeard** (Fangorn in Elvish), the oldest of the **Ents** — tree-herders who guarded the forests since the First Age.
+
+The forest is dense and dark, and travelers who enter often become lost. It was here that Merry and Pippin met Treebeard, who then led the Ents to attack Isengard and destroy Saruman's war works.`,
+    tags: ["ents", "treebeard", "ancient-forest"],
+  },
+  {
+    id: "14",
+    name: "Helms Deep",
+    lng: 8.9,
+    lat: -28.4,
+    category: "landmark",
+    loreSummary: "Impregnable fortress in the White Mountains where the Rohirrim made their stand.",
+    loreBody: `**Helm's Deep** is a fortified gorge in the White Mountains, named after **Helm Hammerhand**, the ninth King of Rohan, who took refuge there during the Long Winter of T.A. 2758.
+
+The fortress includes the **Hornburg**, a great tower, and the Deeping Wall. During the War of the Ring, King Théoden and his forces, aided by Gandalf and the Huorns of Fangorn, defeated Saruman's army of Uruk-hai here in the Battle of the Hornburg.`,
+    tags: ["rohan", "fortress", "hornburg"],
+  },
+  {
+    id: "15",
+    name: "Cirith Ungol",
+    lng: 55.2,
+    lat: -42.8,
+    category: "ruin",
+    loreSummary: "Mountain pass into Mordor, guarded by the spider Shelob.",
+    loreBody: `**Cirith Ungol** (Sindarin for "Spider's Cleft") is a high pass through the Mountains of Shadow, the western border of Mordor. It was guarded by the Tower of Cirith Ungol, built by Gondor after the fall of Sauron in the Second Age to watch for his return.
+
+The pass is also the lair of **Shelob**, the last child of **Ungoliant**, a great spider of the Elder Days. It was here that Gollum led Frodo and Sam, hoping to take the Ring after Shelob killed them. Sam, however, wounded Shelob with the Elven-blade Sting and the Phial of Galadriel.`,
+    tags: ["mordor", "shelob", "spider", "pass"],
+  },
+  {
+    id: "16",
+    name: "Bywater",
+    lng: -75.4,
+    lat: 60.8,
+    category: "village",
+    loreSummary: "Hobbit village near Hobbiton, site of the Battle of Bywater.",
+    loreBody: `**Bywater** is a Hobbit village in the Westfarthing of the Shire, just south of Hobbiton on the Bywater Road. It is built around **Bywater Pool**, a small lake on the stream known as The Water.
+
+On November 3, 3019, the Battle of Bywater took place here — the last battle of the War of the Ring. A band of Hobbits led by Frodo, Sam, Merry, and Pippin defeated a force of ruffians who had taken over the Shire under the direction of Saruman (Sharkey).`,
+    population: 800,
+    tags: ["hobbits", "shire", "battle-of-bywater"],
+  },
+  {
+    id: "17",
+    name: "Minas Morgul",
+    lng: 50.6,
+    lat: -40.3,
+    category: "ruin",
+    loreSummary: "Former Gondorian city, now the dread fortress of the Nazgûl.",
+    loreBody: `**Minas Morgul** (Sindarin for "Tower of Sorcery") was originally **Minas Ithil** ("Tower of the Moon"), the twin city of Minas Tirith. It was built by Isildur in the Second Age and held one of the seven Palantíri.
+
+In T.A. 2002, after a two-year siege, the city fell to the **Nazgûl** and was renamed Minas Morgul. It became the dread fortress of the Witch-king, emitting a sickly white light. Frodo and Sam passed close by it on their way to Cirith Ungol, and Frodo felt the Ring pull strongly toward it.`,
+    foundedYear: -3320,
+    tags: ["nazgul", "witch-king", "mordor", "palantir"],
+  },
+  {
+    id: "18",
+    name: "Caradhras",
+    lng: -6.2,
+    lat: 52.4,
+    category: "mountain",
+    loreSummary: "The Redhorn, tallest peak of the Misty Mountains, treacherous in winter.",
+    loreBody: `**Caradhras** (Sindarin for "Redhorn"), also called the **Barazinbar** by the Dwarves, is the tallest of the three Mountains of Moria. Its peak is perpetually snow-capped and its slopes are treacherous.
+
+The Fellowship of the Ring attempted to cross the **Redhorn Pass** in winter, but was driven back by a snowstorm — possibly sent by Saruman, or by the mountain itself (which the Dwarves believed was sentient and malicious). They were forced to take the road through Moria instead.`,
+    tags: ["misty-mountains", "mountain", "redhorn"],
+  },
+  {
+    id: "19",
+    name: "Anduin",
+    lng: 30.0,
+    lat: 0.0,
+    category: "river",
+    loreSummary: "The Great River of Middle Earth, longest in the known world.",
+    loreBody: `**Anduin** (Sindarin for "Long River"), also called the Great River, is the longest river in Middle Earth. It flows south from the Grey Mountains, through Lothlórien, past Rauros Falls, and finally into the Bay of Belfalas at Pelargir.
+
+The river is the great highway of Middle Earth, but it is dangerous — the **Argonath** pillars mark the northern boundary of Gondor, and south of them the river passes through the marshes of Nindalf and the rapids of Sarn Gebir. It was on Anduin that the Fellowship traveled by boat from Lórien to Amon Hen.`,
+    tags: ["great-river", "gondor", "lorien"],
+  },
+  {
+    id: "20",
+    name: "Dale",
+    lng: 80.5,
+    lat: 70.3,
+    category: "town",
+    loreSummary: "City of Men near the Lonely Mountain, rebuilt after Smaug's fall.",
+    loreBody: `**Dale** is a city of Men in the north of Middle Earth, at the foot of the **Lonely Mountain** (Erebor). Founded before the coming of the dragon **Smaug**, it was destroyed when Smaug drove the Dwarves from Erebor in T.A. 2770.
+
+After Smaug was slain by **Bard the Bowman** (a descendant of Dale's ancient kings), Dale was rebuilt and became the capital of the kingdom of Dale. Bard's descendant, **Brand**, ruled Dale during the War of the Ring and fell defending it against Sauron's Easterling allies.`,
+    population: 8000,
+    tags: ["erebor", "bard", "lonely-mountain"],
+  },
+  {
+    id: "21",
+    name: "Erebor",
+    lng: 82.1,
+    lat: 72.0,
+    category: "landmark",
+    loreSummary: "The Lonely Mountain, great Dwarven kingdom and treasure hoard of Thrór.",
+    loreBody: `**Erebor**, the **Lonely Mountain**, is a great mountain in the northeast of Middle Earth. In T.A. 1999, **Thrór** led his people back to Erebor and re-established the Kingdom under the Mountain after the fall of Khazad-dûm.
+
+In T.A. 2770, the dragon **Smaug** attacked, killing or driving out the Dwarves and claiming their treasure hoard (which included the **Arkenstone**). The dragon was slain by Bard in T.A. 2941, as told in *The Hobbit*, and the Dwarves reclaimed their kingdom.`,
+    tags: ["dwarves", "smaug", "arkenstone", "lonely-mountain"],
+  },
+  {
+    id: "22",
+    name: "Mirkwood",
+    lng: 25.0,
+    lat: 55.0,
+    category: "region",
+    loreSummary: "Vast dark forest, once Greenwood the Great, corrupted by Sauron.",
+    loreBody: `**Mirkwood** (formerly **Greenwood the Great**) is a vast forest in the east of Middle Earth. After Sauron established his fortress of **Dol Guldur** on its southern hill in the Third Age, the forest became dark and perilous — filled with giant spiders, Orcs, and fell creatures.
+
+The Woodland Realm of the Silvan Elves, ruled by **Thranduil** (father of Legolas), lay in the northern part of the forest, which was less corrupted. After Sauron's fall, the forest was cleansed and renamed **Eryn Lasgalen** (Wood of Greenleaves).`,
+    tags: ["forest", "sauron", "dol-guldur", "woodland-realm"],
+  },
+  {
+    id: "23",
+    name: "Dol Guldur",
+    lng: 28.0,
+    lat: 48.0,
+    category: "dungeon",
+    loreSummary: "Sauron's fortress in Mirkwood, known as the Hill of Sorcery.",
+    loreBody: `**Dol Guldur** (Sindarin for "Hill of Dark Sorcery") is a fortress on **Amon Lanc**, the highest hill in southern Mirkwood. Sauron, in disguise as the "Necromancer", established it around T.A. 1050 and used it as his base for nearly two thousand years.
+
+In T.A. 2941, the White Council (Galadriel, Saruman, Elrond, Gandalf, and Radagast) drove Sauron from Dol Guldur, but he had already prepared his return to Mordor. After Sauron's final fall, the elves of Lórien destroyed Dol Guldur completely.`,
+    tags: ["sauron", "necromancer", "mirkwood", "fortress"],
   },
 ];

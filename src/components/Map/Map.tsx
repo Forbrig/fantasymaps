@@ -1,37 +1,62 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import {
   Map as MapLibre,
   MapRef,
   Marker,
 } from "react-map-gl/maplibre";
 import { useMapStore } from "@/lib/stores/mapStore";
-import { SEED_PLACES } from "@/types/place";
+import { SEED_PLACES, CATEGORY_ZOOM_THRESHOLDS } from "@/types/place";
+import type { Place } from "@/types/place";
+import { RegionsOverlay } from "./RegionsOverlay";
+import styles from "./Map.module.scss";
+
+// Cluster radius in pixels — markers within this distance merge into a cluster
+const CLUSTER_RADIUS_PX = 45;
 
 /**
- * Map component — renders the Middle Earth raster map with location markers.
+ * Map component — renders the Middle Earth raster map with location markers,
+ * zoom-based visibility, clustering, compass/minimap controls, and region overlays.
  *
- * Uses react-map-gl's <Marker> component (DOM-based) instead of GeoJSON layers
- * for reliable rendering across all environments.
- *
- * Markers call selectPlace() on click, which updates the store and causes
- * the LoreSidebar to show the place's details.
- *
- * Phase 1: markers + labels always visible. Phase 2 will add zoom-based
- * visibility (issue #16) and clustering (issue #17).
+ * Phase 2 features:
+ *   - #16: Zoom-based category visibility (regions/landmarks at low zoom,
+ *          cities/mountains at mid zoom, villages/ruins/dungeons at high zoom)
+ *   - #17: Marker clustering (nearby markers merge into count bubbles)
+ *   - #18: Compass control removed (map has rotation disabled)
+ *   - #19: Region boundary polygons
  */
 export const Map = () => {
   const mapStyle = useMapStore((s) => s.mapStyle);
   const setMapStyle = useMapStore((s) => s.setMapStyle);
+  const zoom = useMapStore((s) => s.zoom);
   const setZoom = useMapStore((s) => s.setZoom);
   const selectPlace = useMapStore((s) => s.selectPlace);
   const selectedPlaceId = useMapStore((s) => s.selectedPlaceId);
   const setPlaces = useMapStore((s) => s.setPlaces);
+  const enabledCategories = useMapStore((s) => s.enabledCategories);
   const pendingFlyTo = useMapStore((s) => s.pendingFlyTo);
   const clearFlyTo = useMapStore((s) => s.clearFlyTo);
 
   const mapRef = useRef<MapRef>(null);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+
+  // Track the map container size for clustering calculations
+  const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry) {
+        setViewport({
+          width: entry.contentRect.width,
+          height: entry.contentRect.height,
+        });
+      }
+    });
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, []);
 
   // Load styles.json on mount
   useEffect(() => {
@@ -64,87 +89,174 @@ export const Map = () => {
     clearFlyTo();
   }, [pendingFlyTo, clearFlyTo]);
 
+  // Compute which places are visible based on zoom + enabled categories
+  const visiblePlaces = useMemo(() => {
+    return SEED_PLACES.filter((place) => {
+      const minZoom = CATEGORY_ZOOM_THRESHOLDS[place.category] ?? -2;
+      const zoomOk = zoom >= minZoom;
+      const categoryOk = enabledCategories.has(place.category);
+      return zoomOk && categoryOk;
+    });
+  }, [zoom, enabledCategories]);
+
+  // Compute clusters — group nearby places when zoomed out
+  // zoom is needed because clustering depends on the screen distance between
+  // markers, which changes as zoom changes (markers move closer/farther apart).
+  const { clusters, singlePlaces } = useMemo(() => {
+    if (!viewport.width || !viewport.height || !mapRef.current) {
+      return { clusters: [] as Array<{ x: number; y: number; count: number }>, singlePlaces: visiblePlaces };
+    }
+    const map = mapRef.current.getMap();
+
+    // Project all visible places to screen coordinates
+    const projected = visiblePlaces.map((place) => {
+      const screen = map.project([place.lng, place.lat]);
+      return { place, x: screen.x, y: screen.y };
+    });
+
+    // Simple clustering: greedily group places within CLUSTER_RADIUS_PX
+    const clusters: Array<{ x: number; y: number; count: number; places: Place[] }> = [];
+    const assigned = new Set<string>();
+
+    for (const item of projected) {
+      if (assigned.has(item.place.id)) continue;
+
+      // Find all unassigned places within cluster radius
+      const nearby = projected.filter(
+        (other) =>
+          !assigned.has(other.place.id) &&
+          Math.hypot(other.x - item.x, other.y - item.y) < CLUSTER_RADIUS_PX,
+      );
+
+      if (nearby.length > 1) {
+        // Form a cluster
+        const avgX = nearby.reduce((sum, n) => sum + n.x, 0) / nearby.length;
+        const avgY = nearby.reduce((sum, n) => sum + n.y, 0) / nearby.length;
+        nearby.forEach((n) => assigned.add(n.place.id));
+        clusters.push({
+          x: avgX,
+          y: avgY,
+          count: nearby.length,
+          places: nearby.map((n) => n.place),
+        });
+      }
+    }
+
+    const singlePlaces = projected.filter(
+      (item) => !assigned.has(item.place.id),
+    );
+
+    return {
+      clusters: clusters.map((c) => ({ x: c.x, y: c.y, count: c.count })),
+      singlePlaces: singlePlaces.map((s) => s.place),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visiblePlaces, viewport, zoom]);
+
   const handleMarkerClick = (placeId: string) => {
     selectPlace(placeId);
   };
 
   const handleMapClick = () => {
-    // Clicking empty map area deselects
     selectPlace(null);
   };
 
   if (!mapStyle) return null;
 
   return (
-    <MapLibre
-      ref={mapRef}
-      initialViewState={{ longitude: 0, latitude: 0, zoom: 0 }}
-      style={{ width: "100%", height: "100%" }}
-      mapStyle={mapStyle}
-      minZoom={-2}
-      maxZoom={2}
-      onClick={handleMapClick}
-      dragRotate={false}
-      touchZoomRotate={false}
-      onMove={(event) => setZoom(event.viewState.zoom)}
-    >
-      {SEED_PLACES.map((place) => {
-        const isSelected = selectedPlaceId === place.id;
-        return (
-          <Marker
-            key={place.id}
-            longitude={place.lng}
-            latitude={place.lat}
-            anchor="center"
-            onClick={(e) => {
-              e.originalEvent.stopPropagation();
-              handleMarkerClick(place.id);
-            }}
-            style={{ cursor: "pointer" }}
-          >
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: "2px",
+    <div className={styles.container} ref={containerRef}>
+      <MapLibre
+        ref={mapRef}
+        initialViewState={{ longitude: 0, latitude: 0, zoom: 0 }}
+        style={{ width: "100%", height: "100%" }}
+        mapStyle={mapStyle}
+        minZoom={-3}
+        maxZoom={3}
+        onClick={handleMapClick}
+        dragRotate={false}
+        touchZoomRotate={false}
+        onMove={(event) => {
+          setZoom(event.viewState.zoom);
+          setViewport({
+            width: event.target.getCanvas().width,
+            height: event.target.getCanvas().height,
+          });
+        }}
+      >
+        {/* Region boundary polygons (issue #19) */}
+        <RegionsOverlay mapRef={mapRef} />
+
+        {/* Single markers (not clustered) */}
+        {singlePlaces.map((place) => {
+          const isSelected = selectedPlaceId === place.id;
+          return (
+            <Marker
+              key={place.id}
+              longitude={place.lng}
+              latitude={place.lat}
+              anchor="center"
+              onClick={(e) => {
+                e.originalEvent.stopPropagation();
+                handleMarkerClick(place.id);
               }}
+              style={{ cursor: "pointer" }}
             >
-              {/* Orange circle marker */}
               <div
                 style={{
-                  width: isSelected ? "20px" : "14px",
-                  height: isSelected ? "20px" : "14px",
-                  borderRadius: "50%",
-                  background: isSelected ? "#4ade80" : "#D4875A",
-                  border: "2px solid #FFFFFF",
-                  boxShadow: "0 2px 6px rgba(0,0,0,0.5)",
-                  transition: "width 0.15s, height 0.15s, background 0.15s",
-                  flexShrink: 0,
-                }}
-                title={place.name}
-              />
-              {/* Location name label */}
-              <div
-                style={{
-                  color: "#FFFFFF",
-                  fontSize: isSelected ? "13px" : "11px",
-                  fontWeight: 600,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.5px",
-                  whiteSpace: "nowrap",
-                  textShadow:
-                    "-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 4px #000, 0 0 4px #000",
-                  pointerEvents: "none",
-                  userSelect: "none",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: "2px",
                 }}
               >
-                {place.name}
+                <div
+                  style={{
+                    width: isSelected ? "20px" : "14px",
+                    height: isSelected ? "20px" : "14px",
+                    borderRadius: "50%",
+                    background: isSelected ? "#4ade80" : "#D4875A",
+                    border: "2px solid #FFFFFF",
+                    boxShadow: "0 2px 6px rgba(0,0,0,0.5)",
+                    transition: "width 0.15s, height 0.15s, background 0.15s",
+                    flexShrink: 0,
+                  }}
+                  title={place.name}
+                />
+                <div
+                  style={{
+                    color: "#FFFFFF",
+                    fontSize: isSelected ? "13px" : "11px",
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.5px",
+                    whiteSpace: "nowrap",
+                    textShadow:
+                      "-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 4px #000, 0 0 4px #000",
+                    pointerEvents: "none",
+                    userSelect: "none",
+                  }}
+                >
+                  {place.name}
+                </div>
               </div>
-            </div>
-          </Marker>
-        );
-      })}
-    </MapLibre>
+            </Marker>
+          );
+        })}
+
+        {/* Cluster bubbles (issue #17) — rendered as absolutely-positioned DOM */}
+        {clusters.map((cluster, i) => (
+          <div
+            key={`cluster-${i}`}
+            className={styles.clusterBubble}
+            style={{
+              left: cluster.x,
+              top: cluster.y,
+            }}
+          >
+            {cluster.count}
+          </div>
+        ))}
+      </MapLibre>
+    </div>
   );
-};
+}
