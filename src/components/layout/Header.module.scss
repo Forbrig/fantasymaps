@@ -1,0 +1,42 @@
+.root {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px;
+  height: 56px;
+  background: #0f1620;
+  border-bottom: 1px solid #2a3540;
+  flex-shrink: 0;
+}
+
+.logo {
+  color: #d4875a;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.3px;
+}
+
+.toggleBtn {
+  margin-left: auto;
+  display: none; // shown only on mobile via media query
+  background: transparent;
+  border: 1px solid #2a3540;
+  border-radius: 6px;
+  color: #e8ebf0;
+  padding: 6px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+
+  &:hover {
+    background: #1a2330;
+    border-color: #d4875a;
+    color: #d4875a;
+  }
+
+  // Show the toggle button on tablet/mobile (no left panel on these widths)
+  @media (max-width: 1024px) {
+    display: flex;
+  }
+}

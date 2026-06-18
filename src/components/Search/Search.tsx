@@ -1,76 +1,131 @@
 "use client";
 
-import { ChangeEvent, useState } from "react";
-import { useMapStore, type MapLocation } from "@/lib/stores/mapStore";
+import { useState, useMemo, useRef, useEffect, useId } from "react";
+import { useMapStore } from "@/lib/stores/mapStore";
+import { useUiStore } from "@/lib/stores/uiStore";
+import { SEED_PLACES, type Place } from "@/types/place";
 import styles from "./Search.module.scss";
 
+const MAX_RESULTS = 8;
+
 /**
- * Search component — uses mapStore.locations and mapStore.flyTo.
+ * Search — autocomplete search bar with keyboard navigation.
  *
- * The flyTo pattern: instead of holding a ref to the MapLibre instance
- * in the store (which would break SSR), we call `flyTo()` on the store
- * which sets `pendingFlyTo`. The Map component consumes this in a
- * useEffect on its next render cycle.
+ * Features:
+ *   - Filters by name (case-insensitive substring) and tags
+ *   - Up to 8 results shown in a dropdown
+ *   - Arrow Up/Down to navigate, Enter to select, Escape to close
+ *   - Selecting a result selects the place, opens the sidebar, and flies to it
+ *   - ARIA combobox pattern for accessibility
+ *
+ * Phase 1 issue #13.
  */
-export const Search = () => {
-  const locations = useMapStore((s) => s.locations);
+export function Search() {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listboxId = useId();
+
+  const selectPlace = useMapStore((s) => s.selectPlace);
   const flyTo = useMapStore((s) => s.flyTo);
-  const [input, setInput] = useState<string>("");
-  const [filteredLocations, setFilteredLocations] = useState<MapLocation[]>([]);
-  const [isInputFocused, setIsInputFocused] = useState(false);
+  const setSidebarOpen = useUiStore((s) => s.setSidebarOpen);
 
-  const handleSearchChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const value = event.target.value;
-    setInput(value);
-    if (value.length > 2) {
-      setFilteredLocations(
-        locations.filter((location) =>
-          location.name
-            ?.toLocaleLowerCase()
-            .startsWith(value.toLocaleLowerCase()),
-        ),
-      );
-    } else {
-      setFilteredLocations([]);
-    }
-  };
+  const results = useMemo(() => {
+    if (!query.trim()) return [];
+    const q = query.toLowerCase();
+    return SEED_PLACES.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.tags.some((t) => t.toLowerCase().includes(q)),
+    ).slice(0, MAX_RESULTS);
+  }, [query]);
 
-  const handleLocationClick = (location: MapLocation) => {
-    if (location.coordinates) {
-      flyTo({
-        longitude: location.coordinates[0],
-        latitude: location.coordinates[1],
-        zoom: 2,
-      });
+  function choose(place: Place) {
+    selectPlace(place.id);
+    flyTo({ longitude: place.lng, latitude: place.lat, zoom: 1.5 });
+    setSidebarOpen(true);
+    setQuery("");
+    setOpen(false);
+    setActiveIndex(-1);
+    inputRef.current?.blur();
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!open || results.length === 0) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((i) => Math.min(i + 1, results.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((i) => Math.max(i - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const target = results[activeIndex] ?? results[0];
+      if (target) choose(target);
+    } else if (e.key === "Escape") {
+      setOpen(false);
+      setActiveIndex(-1);
     }
-    setInput(location.name || "");
-    setFilteredLocations([]);
-    setIsInputFocused(false);
-  };
+  }
+
+  // Reset active index when query changes
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [query]);
 
   return (
     <div className={styles.search}>
       <input
-        type="text"
-        placeholder="Search for a location..."
+        ref={inputRef}
+        type="search"
+        placeholder="Search places..."
         className={styles.input}
-        onChange={handleSearchChange}
-        value={input}
-        onFocus={() => setIsInputFocused(true)}
-        onBlur={() => setIsInputFocused(false)}
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={onKeyDown}
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listboxId}
+        aria-autocomplete="list"
+        aria-activedescendant={
+          activeIndex >= 0 ? `${listboxId}-${activeIndex}` : undefined
+        }
       />
 
-      {isInputFocused && (
-        <ul className={styles.filtered}>
-          {filteredLocations.map((location, key) => (
-            <li key={key} onMouseDown={() => handleLocationClick(location)}>
-              {location.name}
+      {open && (
+        <ul id={listboxId} role="listbox" className={styles.results}>
+          {results.length === 0 && query.trim() && (
+            <li className={styles.noResults}>No results found</li>
+          )}
+          {results.map((place, i) => (
+            <li
+              key={place.id}
+              id={`${listboxId}-${i}`}
+              role="option"
+              aria-selected={i === activeIndex}
+              className={`${styles.result} ${i === activeIndex ? styles.active : ""}`}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                choose(place);
+              }}
+              onMouseEnter={() => setActiveIndex(i)}
+            >
+              <span className={styles.resultName}>{place.name}</span>
+              <span className={styles.resultSummary}>{place.loreSummary}</span>
             </li>
           ))}
-
-          {!filteredLocations.length && <li>Type to search...</li>}
+          {!query.trim() && (
+            <li className={styles.hint}>Type to search places...</li>
+          )}
         </ul>
       )}
     </div>
   );
-};
+}

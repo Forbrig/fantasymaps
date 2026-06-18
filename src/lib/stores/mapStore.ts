@@ -14,16 +14,7 @@
  */
 import { create } from "zustand";
 import type { StyleSpecification } from "react-map-gl/maplibre";
-
-export interface MapLocation {
-  id: string;
-  name?: string;
-  type?: string;
-  description?: string;
-  coordinates?: [number, number];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  features: any[];
-}
+import type { Place } from "@/types/place";
 
 interface PendingFlyTo {
   longitude: number;
@@ -42,7 +33,11 @@ interface MapState {
   cursor: string;
   setCursor: (cursor: string) => void;
 
-  // Selection
+  // Selection — now uses place ID for consistency with the Place type
+  selectedPlaceId: string | null;
+  selectPlace: (id: string | null) => void;
+
+  // Legacy selection fields (kept for backward compat with existing UI)
   selectedLocation: string | null;
   setSelectedLocation: (name: string | null) => void;
   selectedLocationDescription: string | null;
@@ -50,9 +45,9 @@ interface MapState {
   selectedLocationType: string | null;
   setSelectedLocationType: (type: string | null) => void;
 
-  // Locations data (loaded from /styles.json — replaced by Supabase in Phase 3)
-  locations: MapLocation[];
-  setLocations: (locations: MapLocation[]) => void;
+  // Places data (Phase 1: hardcoded seed; Phase 3: Supabase fetch)
+  places: Place[];
+  setPlaces: (places: Place[]) => void;
 
   // Camera control — MapView consumes this on next render
   pendingFlyTo: PendingFlyTo | null;
@@ -69,6 +64,10 @@ export const useMapStore = create<MapState>((set) => ({
   cursor: "default",
   setCursor: (cursor) => set({ cursor }),
 
+  selectedPlaceId: null,
+  selectPlace: (id) => set({ selectedPlaceId: id }),
+
+  // Legacy fields — will be removed once all components use Place-based selection
   selectedLocation: null,
   setSelectedLocation: (name) => set({ selectedLocation: name }),
   selectedLocationDescription: null,
@@ -77,8 +76,8 @@ export const useMapStore = create<MapState>((set) => ({
   selectedLocationType: null,
   setSelectedLocationType: (type) => set({ selectedLocationType: type }),
 
-  locations: [],
-  setLocations: (locations) => set({ locations }),
+  places: [],
+  setPlaces: (places) => set({ places }),
 
   pendingFlyTo: null,
   flyTo: (opts) => set({ pendingFlyTo: opts }),

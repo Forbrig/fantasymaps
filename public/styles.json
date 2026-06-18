@@ -6,7 +6,9 @@
   "sources": {
     "middleearth": {
       "type": "raster",
-      "tiles": ["./tiles/{z}/{x}/{y}.jpg"],
+      "tiles": [
+        "./tiles/{z}/{x}/{y}.jpg"
+      ],
       "tileSize": 256,
       "minzoom": 0,
       "maxzoom": 0
@@ -16,8 +18,14 @@
     {
       "id": "background",
       "type": "background",
-      "paint": { "background-color": "#000" }
+      "paint": {
+        "background-color": "#000"
+      }
     },
-    { "id": "middleearth", "type": "raster", "source": "middleearth" }
+    {
+      "id": "middleearth",
+      "type": "raster",
+      "source": "middleearth"
+    }
   ]
 }

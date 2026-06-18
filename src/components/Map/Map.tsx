@@ -3,77 +3,31 @@
 import { useEffect, useRef } from "react";
 import {
   Map as MapLibre,
-  MapLayerMouseEvent,
   MapRef,
   Marker,
 } from "react-map-gl/maplibre";
-import { useMapStore, type MapLocation } from "@/lib/stores/mapStore";
+import { useMapStore } from "@/lib/stores/mapStore";
+import { SEED_PLACES } from "@/types/place";
 
-// Location data — hardcoded for Phase 0/1 (replaced by Supabase fetch in Phase 3)
-const LOCATIONS: MapLocation[] = [
-  {
-    id: "1",
-    name: "Rivendell",
-    type: "city",
-    description: "Hidden valley of the Elves",
-    coordinates: [-2.74, 63.49],
-    features: [],
-  },
-  {
-    id: "2",
-    name: "Shire",
-    type: "region",
-    description: "Peaceful homeland of the Hobbits",
-    coordinates: [-73.03, 57.45],
-    features: [],
-  },
-  {
-    id: "3",
-    name: "Mount Doom",
-    type: "landmark",
-    description: "Where the One Ring was forged",
-    coordinates: [67.87, -47.55],
-    features: [],
-  },
-  {
-    id: "4",
-    name: "Isengard",
-    type: "city",
-    description: "Tower of Saruman",
-    coordinates: [-21.8, -10.12],
-    features: [],
-  },
-  {
-    id: "5",
-    name: "Hobbiton",
-    type: "city",
-    description: "Home of Bilbo and Frodo",
-    coordinates: [-77.14, 61.02],
-    features: [],
-  },
-  {
-    id: "6",
-    name: "Bree",
-    type: "city",
-    description: "Crossroads town with the Prancing Pony",
-    coordinates: [-51.17, 63.01],
-    features: [],
-  },
-];
-
+/**
+ * Map component — renders the Middle Earth raster map with location markers.
+ *
+ * Uses react-map-gl's <Marker> component (DOM-based) instead of GeoJSON layers
+ * for reliable rendering across all environments.
+ *
+ * Markers call selectPlace() on click, which updates the store and causes
+ * the LoreSidebar to show the place's details.
+ *
+ * Phase 1: markers + labels always visible. Phase 2 will add zoom-based
+ * visibility (issue #16) and clustering (issue #17).
+ */
 export const Map = () => {
   const mapStyle = useMapStore((s) => s.mapStyle);
   const setMapStyle = useMapStore((s) => s.setMapStyle);
   const setZoom = useMapStore((s) => s.setZoom);
-  const cursor = useMapStore((s) => s.cursor);
-  const setCursor = useMapStore((s) => s.setCursor);
-  const setSelectedLocation = useMapStore((s) => s.setSelectedLocation);
-  const setSelectedLocationDescription = useMapStore(
-    (s) => s.setSelectedLocationDescription,
-  );
-  const setSelectedLocationType = useMapStore((s) => s.setSelectedLocationType);
-  const setLocations = useMapStore((s) => s.setLocations);
-  const selectedLocation = useMapStore((s) => s.selectedLocation);
+  const selectPlace = useMapStore((s) => s.selectPlace);
+  const selectedPlaceId = useMapStore((s) => s.selectedPlaceId);
+  const setPlaces = useMapStore((s) => s.setPlaces);
   const pendingFlyTo = useMapStore((s) => s.pendingFlyTo);
   const clearFlyTo = useMapStore((s) => s.clearFlyTo);
 
@@ -88,51 +42,36 @@ export const Map = () => {
         const stylesData = await response.json();
         if (cancelled) return;
         setMapStyle(stylesData);
-        setLocations(LOCATIONS);
+        setPlaces(SEED_PLACES);
       } catch (error) {
         console.error("Failed to load styles.json:", error);
-        setLocations([]);
       }
     }
     loadStyles();
     return () => {
       cancelled = true;
     };
-  }, [setMapStyle, setLocations]);
+  }, [setMapStyle, setPlaces]);
 
   // Consume pendingFlyTo on next render
   useEffect(() => {
     if (!pendingFlyTo || !mapRef.current) return;
     mapRef.current.flyTo({
       center: [pendingFlyTo.longitude, pendingFlyTo.latitude],
-      zoom: pendingFlyTo.zoom ?? 2,
+      zoom: pendingFlyTo.zoom ?? 1.5,
       duration: 1200,
     });
     clearFlyTo();
   }, [pendingFlyTo, clearFlyTo]);
 
-  const handleMarkerClick = (location: MapLocation) => {
-    setSelectedLocation(location.name || null);
-    setSelectedLocationDescription(location.description || null);
-    setSelectedLocationType(location.type || null);
-
-    if (location.coordinates) {
-      mapRef.current?.flyTo({
-        center: location.coordinates,
-        zoom: 1.5,
-        duration: 1000,
-      });
-    }
+  const handleMarkerClick = (placeId: string) => {
+    selectPlace(placeId);
   };
 
-  const handleMapClick = (event: MapLayerMouseEvent) => {
-    if (!event.features?.length) {
-      setSelectedLocation(null);
-    }
+  const handleMapClick = () => {
+    // Clicking empty map area deselects
+    selectPlace(null);
   };
-
-  const onMouseEnter = () => setCursor("pointer");
-  const onMouseLeave = () => setCursor("auto");
 
   if (!mapStyle) return null;
 
@@ -145,25 +84,21 @@ export const Map = () => {
       minZoom={-2}
       maxZoom={2}
       onClick={handleMapClick}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-      cursor={cursor}
       dragRotate={false}
       touchZoomRotate={false}
       onMove={(event) => setZoom(event.viewState.zoom)}
     >
-      {LOCATIONS.map((location) => {
-        if (!location.coordinates) return null;
-        const isSelected = selectedLocation === location.name;
+      {SEED_PLACES.map((place) => {
+        const isSelected = selectedPlaceId === place.id;
         return (
           <Marker
-            key={location.id}
-            longitude={location.coordinates[0]}
-            latitude={location.coordinates[1]}
+            key={place.id}
+            longitude={place.lng}
+            latitude={place.lat}
             anchor="center"
             onClick={(e) => {
               e.originalEvent.stopPropagation();
-              handleMarkerClick(location);
+              handleMarkerClick(place.id);
             }}
             style={{ cursor: "pointer" }}
           >
@@ -181,15 +116,15 @@ export const Map = () => {
                   width: isSelected ? "20px" : "14px",
                   height: isSelected ? "20px" : "14px",
                   borderRadius: "50%",
-                  background: "#D4875A",
+                  background: isSelected ? "#4ade80" : "#D4875A",
                   border: "2px solid #FFFFFF",
                   boxShadow: "0 2px 6px rgba(0,0,0,0.5)",
-                  transition: "width 0.15s, height 0.15s",
+                  transition: "width 0.15s, height 0.15s, background 0.15s",
                   flexShrink: 0,
                 }}
-                title={location.name}
+                title={place.name}
               />
-              {/* Location name label — white text with black halo, uppercase */}
+              {/* Location name label */}
               <div
                 style={{
                   color: "#FFFFFF",
@@ -204,7 +139,7 @@ export const Map = () => {
                   userSelect: "none",
                 }}
               >
-                {location.name}
+                {place.name}
               </div>
             </div>
           </Marker>
