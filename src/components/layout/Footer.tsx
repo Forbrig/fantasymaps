@@ -10,13 +10,13 @@ export function Footer() {
     <footer
       style={{
         padding: "12px 20px",
-        background: "#0f1620",
-        borderTop: "1px solid #2a3540",
+        background: "var(--color-bg-surface)",
+        borderTop: "1px solid var(--color-border-default)",
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
-        fontSize: "11px",
-        color: "#90989f",
+        font: "var(--text-caption)",
+        color: "var(--color-text-secondary)",
         flexShrink: 0,
       }}
     >
@@ -25,7 +25,7 @@ export function Footer() {
         href="https://github.com/Forbrig/fantasymaps"
         target="_blank"
         rel="noopener noreferrer"
-        style={{ color: "#d4875a", textDecoration: "none" }}
+        style={{ color: "var(--color-text-accent)", textDecoration: "none" }}
       >
         GitHub ↗
       </a>

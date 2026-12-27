@@ -20,8 +20,8 @@
   .left {
     grid-area: left;
     overflow-y: auto;
-    background: #0f1620;
-    border-right: 1px solid #2a3540;
+    background: var(--color-bg-surface);
+    border-right: 1px solid var(--color-border-default);
   }
 
   .mapArea {
@@ -33,8 +33,8 @@
   .sidebar {
     grid-area: sidebar;
     overflow-y: auto;
-    background: #0f1620;
-    border-left: 1px solid #2a3540;
+    background: var(--color-bg-surface);
+    border-left: 1px solid var(--color-border-default);
   }
 }
 
@@ -81,7 +81,7 @@
 
     .sidebar {
       border-left: none;
-      border-top: 1px solid #2a3540;
+      border-top: 1px solid var(--color-border-default);
       box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
     }
 
