@@ -3,21 +3,18 @@ import { useUiStore } from "@/lib/stores/uiStore";
 
 describe("uiStore", () => {
   beforeEach(() => {
-    useUiStore.setState({ sidebarOpen: true });
+    useUiStore.setState({ openPanel: null });
   });
 
-  it("toggles sidebarOpen via toggleSidebar", () => {
-    expect(useUiStore.getState().sidebarOpen).toBe(true);
-    useUiStore.getState().toggleSidebar();
-    expect(useUiStore.getState().sidebarOpen).toBe(false);
-    useUiStore.getState().toggleSidebar();
-    expect(useUiStore.getState().sidebarOpen).toBe(true);
+  it("starts with no panel open", () => {
+    expect(useUiStore.getState().openPanel).toBeNull();
   });
 
-  it("sets sidebarOpen explicitly via setSidebarOpen", () => {
-    useUiStore.getState().setSidebarOpen(false);
-    expect(useUiStore.getState().sidebarOpen).toBe(false);
-    useUiStore.getState().setSidebarOpen(true);
-    expect(useUiStore.getState().sidebarOpen).toBe(true);
+  it("opens one panel at a time and closes it", () => {
+    useUiStore.getState().setOpenPanel("lore");
+    useUiStore.getState().setOpenPanel("bookmarks");
+    expect(useUiStore.getState().openPanel).toBe("bookmarks");
+    useUiStore.getState().setOpenPanel(null);
+    expect(useUiStore.getState().openPanel).toBeNull();
   });
 });
