@@ -150,11 +150,14 @@ export const Map = () => {
     const clusters: Cluster[] = [];
     const assigned = new Set<string>();
 
-    for (const item of projected) {
+    // The selected place always keeps its own pin
+    const groupable = projected.filter((p) => p.place.id !== selectedPlaceId);
+
+    for (const item of groupable) {
       if (assigned.has(item.place.id)) continue;
 
       // Find all unassigned places within cluster radius
-      const nearby = projected.filter(
+      const nearby = groupable.filter(
         (other) =>
           !assigned.has(other.place.id) &&
           Math.hypot(other.x - item.x, other.y - item.y) < CLUSTER_RADIUS_PX,
@@ -182,7 +185,7 @@ export const Map = () => {
       singlePlaces: singlePlaces.map((s) => s.place),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visiblePlaces, viewport, zoom, mapLoaded]);
+  }, [visiblePlaces, viewport, zoom, mapLoaded, selectedPlaceId]);
 
   const handleMarkerClick = (place: Place) => {
     selectPlace(place.id);
