@@ -4,40 +4,56 @@ import { useEffect, useRef } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import styles from "./MinimapControl.module.scss";
 
+// The minimap always shows the whole world: 512px at zoom 0, scaled to its size.
+const MINIMAP_SIZE = 180;
+const OVERVIEW_ZOOM = Math.log2(MINIMAP_SIZE / 512);
+const MAX_LAT = 85.0511;
+const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v));
+
+// The full map image turns grainy at this size, so use a small pre-scaled one.
+const OVERVIEW_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  sources: {
+    overview: {
+      type: "raster",
+      tiles: ["./minimap.jpg"],
+      tileSize: 512,
+      maxzoom: 0,
+    },
+  },
+  layers: [{ id: "overview", type: "raster", source: "overview" }],
+};
+
 interface MinimapControlProps {
   mapRef: React.RefObject<MapRef | null>;
-  mapStyle: unknown; // StyleSpecification
 }
 
 /**
- * MinimapControl — small zoomed-out view showing the main map's current viewport.
+ * MinimapControl — overview of the whole map, showing the main map's viewport.
  *
- * Phase 2 issue #18. Renders a small second MapLibre instance showing the
- * same style. A rectangle overlay indicates the main map's viewport.
+ * Phase 2 issue #18. Renders a small second MapLibre instance. A rectangle overlay indicates the main map's viewport.
  * Clicking the minimap recenters the main map.
  */
-export function MinimapControl({ mapRef, mapStyle }: MinimapControlProps) {
+export function MinimapControl({ mapRef }: MinimapControlProps) {
   const miniContainerRef = useRef<HTMLDivElement>(null);
   const miniMapRef = useRef<maplibregl.Map | null>(null);
 
   useEffect(() => {
     if (!miniContainerRef.current || miniMapRef.current) return;
 
+    let detach: (() => void) | undefined;
+
     // Dynamically import maplibre-gl to create a second map instance
     import("maplibre-gl").then((maplibregl) => {
       if (!miniContainerRef.current || miniMapRef.current) return;
 
-      const mainMap = mapRef.current?.getMap();
-      const mainCenter = mainMap
-        ? mainMap.getCenter()
-        : { lng: 0, lat: 0 };
-      const mainZoom = mainMap ? mainMap.getZoom() : 0;
-
       const mini = new maplibregl.Map({
         container: miniContainerRef.current,
-        style: mapStyle as maplibregl.StyleSpecification,
-        center: [mainCenter.lng, mainCenter.lat],
-        zoom: Math.max(-3, mainZoom - 1.5),
+        style: OVERVIEW_STYLE,
+        center: [0, 0],
+        zoom: OVERVIEW_ZOOM,
+        minZoom: OVERVIEW_ZOOM,
+        renderWorldCopies: false,
         interactive: false,
         attributionControl: false,
       });
@@ -45,32 +61,21 @@ export function MinimapControl({ mapRef, mapStyle }: MinimapControlProps) {
       miniMapRef.current = mini;
 
       mini.on("load", () => {
-        // Add viewport rectangle source + layers
-        mini.addSource("viewport-rect", {
-          type: "geojson",
-          data: {
-            type: "Feature",
-            geometry: { type: "Polygon", coordinates: [[]] },
-            properties: {},
-          },
-        });
+        // Darken everything outside the main map's viewport, and outline it
+        const empty = { type: "FeatureCollection" as const, features: [] };
+        mini.addSource("viewport-mask", { type: "geojson", data: empty });
+        mini.addSource("viewport-rect", { type: "geojson", data: empty });
         mini.addLayer({
-          id: "viewport-rect-fill",
+          id: "viewport-mask-fill",
           type: "fill",
-          source: "viewport-rect",
-          paint: {
-            "fill-color": "#D4875A",
-            "fill-opacity": 0.15,
-          },
+          source: "viewport-mask",
+          paint: { "fill-color": "#0f172a", "fill-opacity": 0.6 },
         });
         mini.addLayer({
           id: "viewport-rect-outline",
           type: "line",
           source: "viewport-rect",
-          paint: {
-            "line-color": "#D4875A",
-            "line-width": 1.5,
-          },
+          paint: { "line-color": "#ff6b1a", "line-width": 3 },
         });
         updateViewport();
       });
@@ -80,31 +85,28 @@ export function MinimapControl({ mapRef, mapStyle }: MinimapControlProps) {
         if (!main || !mini.getSource("viewport-rect")) return;
 
         const bounds = main.getBounds();
-        const west = bounds.getWest();
-        const east = bounds.getEast();
-        const north = bounds.getNorth();
-        const south = bounds.getSouth();
+        const west = clamp(bounds.getWest(), 180);
+        const east = clamp(bounds.getEast(), 180);
+        const north = clamp(bounds.getNorth(), MAX_LAT);
+        const south = clamp(bounds.getSouth(), MAX_LAT);
 
-        const coords = [[
-          [west, north],
-          [east, north],
-          [east, south],
-          [west, south],
-          [west, north],
-        ]] as unknown as number[][][];
-
-        const source = mini.getSource("viewport-rect") as maplibregl.GeoJSONSource;
-        source.setData({
-          type: "Feature",
-          geometry: { type: "Polygon", coordinates: coords },
-          properties: {},
-        });
-
-        const center = main.getCenter();
-        mini.jumpTo({
-          center: [center.lng, center.lat],
-          zoom: Math.max(-3, main.getZoom() - 1.5),
-        });
+        const ring = (w: number, e: number, n: number, sth: number) => [
+          [w, n],
+          [e, n],
+          [e, sth],
+          [w, sth],
+          [w, n],
+        ];
+        const view = ring(west, east, north, south);
+        const world = ring(-180, 180, MAX_LAT, -MAX_LAT);
+        const setPolygon = (id: string, coordinates: number[][][]) =>
+          (mini.getSource(id) as maplibregl.GeoJSONSource).setData({
+            type: "Feature",
+            geometry: { type: "Polygon", coordinates },
+            properties: {},
+          });
+        setPolygon("viewport-mask", [world, view]);
+        setPolygon("viewport-rect", [view]);
       };
 
       // Listen to main map move/zoom events
@@ -112,17 +114,22 @@ export function MinimapControl({ mapRef, mapStyle }: MinimapControlProps) {
       if (main) {
         main.on("move", updateViewport);
         main.on("zoom", updateViewport);
+        detach = () => {
+          main.off("move", updateViewport);
+          main.off("zoom", updateViewport);
+        };
       }
     });
 
     return () => {
+      detach?.();
       if (miniMapRef.current) {
         miniMapRef.current.remove();
         miniMapRef.current = null;
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapStyle]);
+  }, []);
 
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!miniMapRef.current || !mapRef.current) return;

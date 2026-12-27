@@ -25,7 +25,12 @@
     {
       "id": "middleearth",
       "type": "raster",
-      "source": "middleearth"
+      "source": "middleearth",
+      "paint": {
+        "raster-brightness-min": 0.12,
+        "raster-contrast": 0.25,
+        "raster-saturation": -0.15
+      }
     }
   ]
 }

@@ -10,6 +10,7 @@ import { useMapStore } from "@/lib/stores/mapStore";
 import { SEED_PLACES, CATEGORY_ZOOM_THRESHOLDS } from "@/types/place";
 import type { Place } from "@/types/place";
 import { RegionsOverlay } from "./RegionsOverlay";
+import { MinimapControl } from "./controls/MinimapControl";
 import styles from "./Map.module.scss";
 
 // Cluster radius in pixels — markers within this distance merge into a cluster
@@ -23,7 +24,7 @@ const CLUSTER_RADIUS_PX = 45;
  *   - #16: Zoom-based category visibility (regions/landmarks at low zoom,
  *          cities/mountains at mid zoom, villages/ruins/dungeons at high zoom)
  *   - #17: Marker clustering (nearby markers merge into count bubbles)
- *   - #18: Compass control removed (map has rotation disabled)
+ *   - #18: Minimap (no compass: map rotation is disabled)
  *   - #19: Region boundary polygons
  */
 export const Map = () => {
@@ -175,16 +176,22 @@ export const Map = () => {
         onClick={handleMapClick}
         dragRotate={false}
         touchZoomRotate={false}
+        renderWorldCopies={false}
         onMove={(event) => {
           setZoom(event.viewState.zoom);
           setViewport({
-            width: event.target.getCanvas().width,
-            height: event.target.getCanvas().height,
+            width: event.target.getCanvas().clientWidth,
+            height: event.target.getCanvas().clientHeight,
           });
         }}
       >
         {/* Region boundary polygons (issue #19) */}
         <RegionsOverlay mapRef={mapRef} />
+
+        {/* Minimap with viewport rectangle (issue #18) */}
+        <div className={styles.minimapSlot}>
+          <MinimapControl mapRef={mapRef} />
+        </div>
 
         {/* Single markers (not clustered) */}
         {singlePlaces.map((place) => {
@@ -211,12 +218,12 @@ export const Map = () => {
               >
                 <div
                   style={{
-                    width: isSelected ? "20px" : "14px",
-                    height: isSelected ? "20px" : "14px",
+                    width: isSelected ? "24px" : "18px",
+                    height: isSelected ? "24px" : "18px",
                     borderRadius: "50%",
-                    background: isSelected ? "#4ade80" : "#D4875A",
+                    background: isSelected ? "#16a34a" : "#c81e1e",
                     border: "2px solid #FFFFFF",
-                    boxShadow: "0 2px 6px rgba(0,0,0,0.5)",
+                    boxShadow: "0 0 0 1.5px #1c1917, 0 2px 6px rgba(0,0,0,0.6)",
                     transition: "width 0.15s, height 0.15s, background 0.15s",
                     flexShrink: 0,
                   }}
@@ -225,8 +232,8 @@ export const Map = () => {
                 <div
                   style={{
                     color: "#FFFFFF",
-                    fontSize: isSelected ? "13px" : "11px",
-                    fontWeight: 600,
+                    fontSize: isSelected ? "14px" : "12px",
+                    fontWeight: 700,
                     textTransform: "uppercase",
                     letterSpacing: "0.5px",
                     whiteSpace: "nowrap",

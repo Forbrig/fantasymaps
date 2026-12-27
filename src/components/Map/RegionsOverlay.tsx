@@ -59,14 +59,14 @@ const REGIONS: RegionFeature[] = [
 ];
 
 // Unified styling — all regions use the same color.
-const DEFAULT_FILL = "#D4875A";
+const DEFAULT_FILL = "#c81e1e";
 const DEFAULT_FILL_OPACITY = 0.08;
-const DEFAULT_OUTLINE = "#D4875A";
-const DEFAULT_OUTLINE_WIDTH = 1.5;
+const DEFAULT_OUTLINE = "#c81e1e";
+const DEFAULT_OUTLINE_WIDTH = 2;
 
-const SELECTED_FILL = "#D4875A";
+const SELECTED_FILL = "#c81e1e";
 const SELECTED_FILL_OPACITY = 0.2;
-const SELECTED_OUTLINE = "#D4875A";
+const SELECTED_OUTLINE = "#c81e1e";
 const SELECTED_OUTLINE_WIDTH = 2.5;
 
 interface RegionsOverlayProps {
@@ -82,11 +82,13 @@ export function RegionsOverlay({ mapRef }: RegionsOverlayProps) {
     const map = mapRef.current?.getMap();
     if (!map) return;
     const canvas = map.getCanvas();
-    setViewport({ width: canvas.width, height: canvas.height });
+    // CSS pixels, matching map.project() — canvas.width is scaled by the
+    // device pixel ratio and would misplace regions on high-DPI screens.
+    setViewport({ width: canvas.clientWidth, height: canvas.clientHeight });
 
     const onMove = () => {
       const c = map.getCanvas();
-      setViewport({ width: c.width, height: c.height });
+      setViewport({ width: c.clientWidth, height: c.clientHeight });
     };
     map.on("move", onMove);
     map.on("moveend", onMove);

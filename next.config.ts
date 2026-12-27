@@ -42,6 +42,8 @@ const securityHeaders = [
         (supabaseHost ? " https://" + supabaseHost : "") +
         " https://*.tile.openstreetmap.org https://*.openfreemap.org",
       scriptSrc,
+      // MapLibre runs its GeoJSON/vector processing in a blob: worker.
+      "worker-src 'self' blob:",
       "style-src 'self' 'unsafe-inline'",
       "connect-src 'self'" +
         (supabaseHost ? " https://" + supabaseHost : "") +
