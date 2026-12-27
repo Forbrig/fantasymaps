@@ -72,3 +72,26 @@
     display: none;
   }
 }
+
+.regionName {
+  padding: var(--space-xs) var(--space-sm);
+  font: var(--text-subtitle);
+  letter-spacing: 0.2em;
+  color: var(--color-map-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: none;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px var(--color-map-label-outline);
+
+  &:hover,
+  &[aria-pressed="true"] {
+    color: var(--color-map-pin);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-map-pin);
+  }
+}

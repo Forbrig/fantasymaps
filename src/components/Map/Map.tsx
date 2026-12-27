@@ -11,7 +11,9 @@ import {
 import { useMapStore } from "@/lib/stores/mapStore";
 import { useUiStore } from "@/lib/stores/uiStore";
 import { FOCUS_ZOOM, MAP_BOUNDS } from "@/lib/mapBounds";
+import { regionAt } from "@/lib/regions";
 import { SEED_PLACES, CATEGORY_ZOOM_THRESHOLDS } from "@/types/place";
+import type { MapLayerMouseEvent } from "react-map-gl/maplibre";
 import type { Place } from "@/types/place";
 import { RegionsOverlay } from "./RegionsOverlay";
 import { MinimapControl } from "./controls/MinimapControl";
@@ -71,6 +73,7 @@ export const Map = () => {
   const mapRef = useRef<MapRef>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [mapLoaded, setMapLoaded] = useState(false);
+  const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null);
 
   // Track the map container size for clustering calculations
   const containerRef = useRef<HTMLDivElement>(null);
@@ -150,8 +153,11 @@ export const Map = () => {
     const clusters: Cluster[] = [];
     const assigned = new Set<string>();
 
-    // The selected place always keeps its own pin
-    const groupable = projected.filter((p) => p.place.id !== selectedPlaceId);
+    // The selected place always keeps its own pin, and regions have no pin
+    const groupable = projected.filter(
+      ({ place }) =>
+        place.id !== selectedPlaceId && place.category !== "region",
+    );
 
     for (const item of groupable) {
       if (assigned.has(item.place.id)) continue;
@@ -187,7 +193,7 @@ export const Map = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visiblePlaces, viewport, zoom, mapLoaded, selectedPlaceId]);
 
-  const handleMarkerClick = (place: Place) => {
+  const handlePlaceClick = (place: Place) => {
     selectPlace(place.id);
     setOpenPanel("lore");
     // Bring the place into view if the panel would cover it
@@ -214,7 +220,16 @@ export const Map = () => {
     );
   };
 
-  const handleMapClick = () => {
+  const regionUnder = ({ lng, lat }: { lng: number; lat: number }) =>
+    enabledCategories.has("region") ? regionAt(lng, lat) : undefined;
+
+  // Inside a region, open it. Anywhere else, close the panel.
+  const handleMapClick = (event: MapLayerMouseEvent) => {
+    const region = regionUnder(event.lngLat);
+    if (region) {
+      handlePlaceClick(region);
+      return;
+    }
     selectPlace(null);
     setOpenPanel(null);
   };
@@ -233,6 +248,11 @@ export const Map = () => {
         maxBounds={MAP_BOUNDS}
         attributionControl={false}
         onClick={handleMapClick}
+        onMouseMove={(event) =>
+          setHoveredRegionId(regionUnder(event.lngLat)?.id ?? null)
+        }
+        onMouseOut={() => setHoveredRegionId(null)}
+        cursor={hoveredRegionId ? "pointer" : undefined}
         dragRotate={false}
         touchPitch={false}
         renderWorldCopies={false}
@@ -254,7 +274,7 @@ export const Map = () => {
         <NavigationControl position="bottom-right" showCompass={false} />
 
         {/* Region boundary polygons (issue #19) */}
-        <RegionsOverlay mapRef={mapRef} />
+        <RegionsOverlay mapRef={mapRef} hoveredRegionId={hoveredRegionId} />
 
         {/* Minimap with viewport rectangle (issue #18) */}
         <div className={styles.minimapSlot}>
@@ -264,6 +284,29 @@ export const Map = () => {
         {/* Single markers (not clustered) */}
         {singlePlaces.map((place) => {
           const isSelected = selectedPlaceId === place.id;
+          // Regions are areas, so they get a name instead of a pin
+          if (place.category === "region") {
+            return (
+              <Marker
+                key={place.id}
+                longitude={place.lng}
+                latitude={place.lat}
+                anchor="center"
+                onClick={(e) => {
+                  e.originalEvent.stopPropagation();
+                  handlePlaceClick(place);
+                }}
+              >
+                <button
+                  type="button"
+                  className={styles.regionName}
+                  aria-pressed={isSelected}
+                >
+                  {place.name}
+                </button>
+              </Marker>
+            );
+          }
           return (
             <Marker
               key={place.id}
@@ -272,7 +315,7 @@ export const Map = () => {
               anchor="center"
               onClick={(e) => {
                 e.originalEvent.stopPropagation();
-                handleMarkerClick(place);
+                handlePlaceClick(place);
               }}
               style={{ cursor: "pointer" }}
             >

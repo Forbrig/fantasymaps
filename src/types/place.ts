@@ -364,4 +364,42 @@ The Woodland Realm of the Silvan Elves, ruled by **Thranduil** (father of Legola
 In T.A. 2941, the White Council (Galadriel, Saruman, Elrond, Gandalf, and Radagast) drove Sauron from Dol Guldur, but he had already prepared his return to Mordor. After Sauron's final fall, the elves of Lórien destroyed Dol Guldur completely.`,
     tags: ["sauron", "necromancer", "mirkwood", "fortress"],
   },
+  {
+    id: "24",
+    name: "Gondor",
+    lng: 10.29,
+    lat: -50.87,
+    category: "region",
+    loreSummary: "The southern kingdom of Men, guarding the West against Mordor.",
+    loreBody: `**Gondor** is the great southern kingdom of the Dúnedain, founded by **Isildur** and **Anárion**, the sons of Elendil. Its capital is **Minas Tirith**, at the eastern end of the White Mountains.
+
+The line of kings ended in T.A. 2050, and the **Stewards** ruled in their place until Aragorn was crowned after the War of the Ring.`,
+    foundedYear: -3320,
+    tags: ["men", "dunedain", "stewards"],
+  },
+  {
+    id: "25",
+    name: "Rohan",
+    lng: 15.94,
+    lat: -20.27,
+    category: "region",
+    loreSummary: "Grassland kingdom of the Horse-lords, allies of Gondor.",
+    loreBody: `**Rohan** is a kingdom of wide green plains between the Misty Mountains and the **Anduin**. Its people, the **Rohirrim**, are famous for their horses. Their capital is **Edoras**.
+
+The land was a gift from Gondor to **Eorl the Young**, who rode to its aid in battle in T.A. 2510.`,
+    foundedYear: 2510,
+    tags: ["men", "rohirrim", "horse-lords"],
+  },
+  {
+    id: "26",
+    name: "Mordor",
+    lng: 99.0,
+    lat: -49.22,
+    category: "region",
+    loreSummary: "The land of Sauron, closed in by mountains on three sides.",
+    loreBody: `**Mordor** is a dry, dark land in the south-east, walled by the **Ash Mountains** in the north and the **Mountains of Shadow** in the west and south. **Sauron** made it his stronghold in the Second Age.
+
+**Mount Doom**, where the One Ring was forged, stands on the plateau of **Gorgoroth**. **Frodo** and **Sam** crossed it to destroy the Ring.`,
+    tags: ["sauron", "one-ring", "shadow"],
+  },
 ];
