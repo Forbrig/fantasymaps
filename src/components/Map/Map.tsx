@@ -23,6 +23,12 @@ const PHONE_MAX_WIDTH_PX = 640;
 // A little longer than the 0.3s sheet transition in the same file
 const PHONE_SHEET_ANIMATION_MS = 350;
 
+interface Cluster {
+  x: number;
+  y: number;
+  places: Place[];
+}
+
 /**
  * Map component — renders the Middle Earth raster map with location markers,
  * zoom-based visibility, clustering, compass/minimap controls, and region overlays.
@@ -125,7 +131,7 @@ export const Map = () => {
   // markers, which changes as zoom changes (markers move closer/farther apart).
   const { clusters, singlePlaces } = useMemo(() => {
     if (!mapLoaded || !viewport.width || !viewport.height || !mapRef.current) {
-      return { clusters: [] as Array<{ x: number; y: number; count: number }>, singlePlaces: visiblePlaces };
+      return { clusters: [] as Cluster[], singlePlaces: visiblePlaces };
     }
     const map = mapRef.current.getMap();
 
@@ -136,7 +142,7 @@ export const Map = () => {
     });
 
     // Simple clustering: greedily group places within CLUSTER_RADIUS_PX
-    const clusters: Array<{ x: number; y: number; count: number; places: Place[] }> = [];
+    const clusters: Cluster[] = [];
     const assigned = new Set<string>();
 
     for (const item of projected) {
@@ -157,7 +163,6 @@ export const Map = () => {
         clusters.push({
           x: avgX,
           y: avgY,
-          count: nearby.length,
           places: nearby.map((n) => n.place),
         });
       }
@@ -168,7 +173,7 @@ export const Map = () => {
     );
 
     return {
-      clusters: clusters.map((c) => ({ x: c.x, y: c.y, count: c.count })),
+      clusters,
       singlePlaces: singlePlaces.map((s) => s.place),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -182,6 +187,19 @@ export const Map = () => {
     if (window.innerWidth <= PHONE_MAX_WIDTH_PX) {
       flyTo({ longitude: place.lng, latitude: place.lat, zoom });
     }
+  };
+
+  // Zoom in until the places of the group fill the view
+  const handleClusterClick = ({ places }: Cluster) => {
+    const lngs = places.map((p) => p.lng);
+    const lats = places.map((p) => p.lat);
+    mapRef.current?.fitBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      { padding: 80, duration: 800 },
+    );
   };
 
   const handleMapClick = () => {
@@ -285,17 +303,20 @@ export const Map = () => {
         })}
 
         {/* Cluster bubbles (issue #17) — rendered as absolutely-positioned DOM */}
-        {clusters.map((cluster, i) => (
-          <div
-            key={`cluster-${i}`}
+        {clusters.map((cluster) => (
+          <button
+            key={cluster.places.map((p) => p.id).join()}
+            type="button"
             className={styles.clusterBubble}
             style={{
               left: cluster.x,
               top: cluster.y,
             }}
+            onClick={() => handleClusterClick(cluster)}
+            aria-label={`Zoom in on ${cluster.places.map((p) => p.name).join(", ")}`}
           >
-            {cluster.count}
-          </div>
+            {cluster.places.length}
+          </button>
         ))}
       </MapLibre>
     </div>
