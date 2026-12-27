@@ -15,6 +15,16 @@ Fantasy books often print a map near the cover, but it is hard to follow the sto
 - Show or hide types of places, and see region borders
 - Bookmark places (saved in your browser)
 
+### What is planned
+
+- **Readers:** roads, rivers and character journeys you can follow stop by stop, and maps for other series, such as *A Song of Ice and Fire*.
+- **Authors:** upload a hand-drawn map and get a first interactive version from its drawing and labels. The author then fixes what was read wrong, such as a typo in a name or a river taken for a road.
+- **Tabletop games (D&D):** a dungeon master builds a map and shares it with the players. Fog of war hides places until the party finds them, and everyone can pin notes, such as "we met someone on this road".
+
+Later, the same tools could be used for maps of real events, such as a university fair or a convention. The focus for now is fantasy worlds.
+
+The full plan is on the [project board](https://github.com/users/Forbrig/projects/1).
+
 ## Quick Start
 
 ### Prerequisites
