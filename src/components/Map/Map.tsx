@@ -5,6 +5,7 @@ import {
   Map as MapLibre,
   MapRef,
   Marker,
+  NavigationControl,
 } from "react-map-gl/maplibre";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { SEED_PLACES, CATEGORY_ZOOM_THRESHOLDS } from "@/types/place";
@@ -189,6 +190,8 @@ export const Map = () => {
           });
         }}
       >
+        <NavigationControl position="bottom-right" showCompass={false} />
+
         {/* Region boundary polygons (issue #19) */}
         <RegionsOverlay mapRef={mapRef} />
 
