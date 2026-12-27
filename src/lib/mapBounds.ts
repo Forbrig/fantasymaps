@@ -29,3 +29,6 @@ export const MAP_CORNERS: [
   [MAP_MAX_LNG, -MAP_MAX_LAT],
   [-MAP_MAX_LNG, -MAP_MAX_LAT],
 ];
+
+/** Zoom used when moving the map to a place */
+export const FOCUS_ZOOM = 2.5;
