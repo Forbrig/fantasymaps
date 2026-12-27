@@ -8,6 +8,7 @@ import {
   NavigationControl,
 } from "react-map-gl/maplibre";
 import { useMapStore } from "@/lib/stores/mapStore";
+import { useUiStore } from "@/lib/stores/uiStore";
 import { SEED_PLACES, CATEGORY_ZOOM_THRESHOLDS } from "@/types/place";
 import type { Place } from "@/types/place";
 import { RegionsOverlay } from "./RegionsOverlay";
@@ -16,6 +17,11 @@ import styles from "./Map.module.scss";
 
 // Cluster radius in pixels — markers within this distance merge into a cluster
 const CLUSTER_RADIUS_PX = 45;
+
+// Same breakpoint as the phone layout in AppLayout.module.scss
+const PHONE_MAX_WIDTH_PX = 640;
+// A little longer than the 0.3s sheet transition in the same file
+const PHONE_SHEET_ANIMATION_MS = 350;
 
 /**
  * Map component — renders the Middle Earth raster map with location markers,
@@ -39,6 +45,9 @@ export const Map = () => {
   const enabledCategories = useMapStore((s) => s.enabledCategories);
   const pendingFlyTo = useMapStore((s) => s.pendingFlyTo);
   const clearFlyTo = useMapStore((s) => s.clearFlyTo);
+
+  const flyTo = useMapStore((s) => s.flyTo);
+  const setSidebarOpen = useUiStore((s) => s.setSidebarOpen);
 
   const mapRef = useRef<MapRef>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
@@ -83,11 +92,20 @@ export const Map = () => {
   // Consume pendingFlyTo on next render
   useEffect(() => {
     if (!pendingFlyTo || !mapRef.current) return;
-    mapRef.current.flyTo({
-      center: [pendingFlyTo.longitude, pendingFlyTo.latitude],
-      zoom: pendingFlyTo.zoom ?? 1.5,
-      duration: 1200,
-    });
+    const { longitude, latitude, zoom = 1.5 } = pendingFlyTo;
+    const fly = () =>
+      mapRef.current?.flyTo({
+        center: [longitude, latitude],
+        zoom,
+        duration: 1200,
+      });
+    // On phones the lore sheet slides up at the same time and resizes the map,
+    // which cancels the camera move, so wait until the sheet is open.
+    if (window.innerWidth <= PHONE_MAX_WIDTH_PX) {
+      setTimeout(fly, PHONE_SHEET_ANIMATION_MS);
+    } else {
+      fly();
+    }
     clearFlyTo();
   }, [pendingFlyTo, clearFlyTo]);
 
@@ -155,12 +173,19 @@ export const Map = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visiblePlaces, viewport, zoom]);
 
-  const handleMarkerClick = (placeId: string) => {
-    selectPlace(placeId);
+  const handleMarkerClick = (place: Place) => {
+    selectPlace(place.id);
+    setSidebarOpen(true);
+    // On phones the lore opens over the lower half of the screen, so move the
+    // place to the middle of the part of the map that stays visible.
+    if (window.innerWidth <= PHONE_MAX_WIDTH_PX) {
+      flyTo({ longitude: place.lng, latitude: place.lat, zoom });
+    }
   };
 
   const handleMapClick = () => {
     selectPlace(null);
+    if (window.innerWidth <= PHONE_MAX_WIDTH_PX) setSidebarOpen(false);
   };
 
   if (!mapStyle) return null;
@@ -211,7 +236,7 @@ export const Map = () => {
               anchor="center"
               onClick={(e) => {
                 e.originalEvent.stopPropagation();
-                handleMarkerClick(place.id);
+                handleMarkerClick(place);
               }}
               style={{ cursor: "pointer" }}
             >
