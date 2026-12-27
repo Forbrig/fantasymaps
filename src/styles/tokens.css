@@ -2,7 +2,7 @@
  * Design tokens, copied from the Figma file "Fantasy Maps - Design System".
  *
  * The names match the variables in Figma. Components should only use the
- * --color-*, --space-* and --radius-* tokens, never the palette directly.
+ * --color-*, --space-*, --radius-* and --text-* tokens, never the palette directly.
  * Set data-theme="dark" on <html> for the dark theme. Light is the default.
  */
 
@@ -52,6 +52,25 @@
   /* Fonts */
   --font-display: "Cinzel", Georgia, serif;
   --font-body: "Alegreya", Georgia, serif;
+
+  /* Text styles: use as "font: var(--text-title)" with the matching
+     letter-spacing. Overline and map labels are also written in uppercase. */
+  --text-title: 700 26px/32px var(--font-display);
+  --tracking-title: 0.5px;
+  --text-heading: 700 18px/24px var(--font-display);
+  --tracking-heading: 0.5px;
+  --text-subtitle: 700 16px/24px var(--font-display);
+  --tracking-subtitle: 0.3px;
+  --text-body: 400 17px/25px var(--font-body);
+  --tracking-body: 0;
+  --text-label: 700 16px/20px var(--font-body);
+  --tracking-label: 0.2px;
+  --text-caption: 400 14px/18px var(--font-body);
+  --tracking-caption: 0;
+  --text-overline: 700 13px/18px var(--font-display);
+  --tracking-overline: 1.5px;
+  --text-map-label: 700 12px/16px var(--font-display);
+  --tracking-map-label: 0.6px;
 }
 
 /* Light theme */
