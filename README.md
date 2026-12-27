@@ -132,7 +132,7 @@ To deploy:
 
 ## Phase 0 — What Changed
 
-This README documents the state after **Phase 0 (Foundation & Refactor)**. Key changes from the original prototype:
+Key changes that **Phase 0 (Foundation & Refactor)** made to the original prototype:
 
 - **Supabase integration**: browser + server client factories, profiles table with RLS, auto-create-on-signup trigger
 - **Zustand stores**: replaced the old React Context `MapProvider` with `mapStore` (selective subscriptions, no re-render storms)
