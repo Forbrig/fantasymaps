@@ -48,6 +48,10 @@
   --radius-md: 3px;
   --radius-lg: 4px;
   --radius-full: 999px;
+
+  /* Fonts */
+  --font-display: "Cinzel", Georgia, serif;
+  --font-body: "Alegreya", Georgia, serif;
 }
 
 /* Light theme */
