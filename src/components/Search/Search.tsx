@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, useEffect, useId } from "react";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { useUiStore } from "@/lib/stores/uiStore";
 import { FOCUS_ZOOM } from "@/lib/mapBounds";
+import { searchPlaces } from "@/lib/searchPlaces";
 import { SEED_PLACES, type Place } from "@/types/place";
 import styles from "./Search.module.scss";
 
@@ -13,7 +14,7 @@ const MAX_RESULTS = 8;
  * Search — autocomplete search bar with keyboard navigation.
  *
  * Features:
- *   - Filters by name (case-insensitive substring) and tags
+ *   - Filters by name and tags, with name matches first
  *   - Up to 8 results shown in a dropdown
  *   - Arrow Up/Down to navigate, Enter to select, Escape to close
  *   - Selecting a result selects the place, opens the sidebar, and flies to it
@@ -32,15 +33,10 @@ export function Search() {
   const flyTo = useMapStore((s) => s.flyTo);
   const setOpenPanel = useUiStore((s) => s.setOpenPanel);
 
-  const results = useMemo(() => {
-    if (!query.trim()) return [];
-    const q = query.toLowerCase();
-    return SEED_PLACES.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.tags.some((t) => t.toLowerCase().includes(q)),
-    ).slice(0, MAX_RESULTS);
-  }, [query]);
+  const results = useMemo(
+    () => searchPlaces(SEED_PLACES, query).slice(0, MAX_RESULTS),
+    [query],
+  );
 
   function choose(place: Place) {
     selectPlace(place.id);
