@@ -1,0 +1,110 @@
+/**
+ * Design tokens, copied from the Figma file "Fantasy Maps - Design System".
+ *
+ * The names match the variables in Figma. Components should only use the
+ * --color-*, --space-* and --radius-* tokens, never the palette directly.
+ * Set data-theme="dark" on <html> for the dark theme. Light is the default.
+ */
+
+:root {
+  /* Palette */
+  --leather-950: #1b1410;
+  --leather-900: #281e16;
+  --leather-700: #6b5434;
+  --bone-100: #f2e6cb;
+  --bone-200: #dccaa6;
+  --bone-400: #b8a07a;
+  --parchment-50: #f6ebd2;
+  --parchment-100: #eadab6;
+  --parchment-200: #e6cf9d;
+  --parchment-300: #b99a63;
+  --ink-900: #2a1a0e;
+  --ink-700: #432e1c;
+  --ink-500: #6a4f33;
+  --gold-500: #d2ab53;
+  --gold-600: #b58d3a;
+  --gold-900: #3b2c1a;
+  --bronze-700: #7a5316;
+  --bronze-800: #5f3f0e;
+  --wax-400: #e8705a;
+  --wax-600: #a81f1a;
+  --wax-650: #a01c14;
+  --elf-600: #1f7a4c;
+  --river-600: #2f6680;
+  --ember-500: #f08a24;
+  --white: #ffffff;
+  --black: #140d08;
+
+  /* Spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 20px;
+  --space-2xl: 24px;
+
+  /* Corners */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-full: 999px;
+}
+
+/* Light theme */
+:root,
+[data-theme="light"] {
+  --color-bg-surface: var(--parchment-50);
+  --color-bg-raised: var(--parchment-100);
+  --color-bg-accent-subtle: var(--parchment-200);
+  --color-border-default: var(--parchment-300);
+  --color-border-accent: var(--bronze-700);
+  --color-text-primary: var(--ink-900);
+  --color-text-body: var(--ink-700);
+  --color-text-secondary: var(--ink-500);
+  --color-text-accent: var(--bronze-800);
+  --color-text-on-accent: var(--white);
+  --color-text-danger: var(--wax-650);
+  --color-icon-default: var(--ink-900);
+  --color-icon-accent: var(--bronze-800);
+  --color-icon-on-accent: var(--white);
+  --color-accent-default: var(--bronze-700);
+  --color-accent-hover: var(--bronze-800);
+  --color-map-pin: var(--wax-600);
+  --color-map-pin-selected: var(--elf-600);
+  --color-map-pin-border: var(--white);
+  --color-map-label: var(--ink-900);
+  --color-map-label-outline: var(--parchment-50);
+  --color-map-viewport: var(--ember-500);
+  --color-map-road: var(--bronze-700);
+  --color-map-river: var(--river-600);
+  --color-map-journey: var(--elf-600);
+}
+
+/* Dark theme */
+[data-theme="dark"] {
+  --color-bg-surface: var(--leather-950);
+  --color-bg-raised: var(--leather-900);
+  --color-bg-accent-subtle: var(--gold-900);
+  --color-border-default: var(--leather-700);
+  --color-border-accent: var(--gold-500);
+  --color-text-primary: var(--bone-100);
+  --color-text-body: var(--bone-200);
+  --color-text-secondary: var(--bone-400);
+  --color-text-accent: var(--gold-500);
+  --color-text-on-accent: var(--leather-950);
+  --color-text-danger: var(--wax-400);
+  --color-icon-default: var(--bone-100);
+  --color-icon-accent: var(--gold-500);
+  --color-icon-on-accent: var(--leather-950);
+  --color-accent-default: var(--gold-500);
+  --color-accent-hover: var(--gold-600);
+  --color-map-pin: var(--wax-600);
+  --color-map-pin-selected: var(--elf-600);
+  --color-map-pin-border: var(--white);
+  --color-map-label: var(--ink-900);
+  --color-map-label-outline: var(--parchment-50);
+  --color-map-viewport: var(--ember-500);
+  --color-map-road: var(--bronze-700);
+  --color-map-river: var(--river-600);
+  --color-map-journey: var(--elf-600);
+}
