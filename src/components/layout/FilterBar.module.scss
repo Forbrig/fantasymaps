@@ -1,0 +1,37 @@
+.root {
+  display: flex;
+  gap: var(--space-sm);
+  min-width: 0;
+  overflow-x: auto; // the buttons scroll sideways on small screens
+  scrollbar-width: none;
+}
+
+.chip {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-sm);
+  align-items: center;
+  height: 40px;
+  padding: 0 14px 0 12px;
+  font: var(--text-label);
+  letter-spacing: var(--tracking-label);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-accent);
+  border-radius: var(--radius-full);
+
+  &:hover {
+    background: var(--color-bg-raised);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-border-accent);
+    outline-offset: -4px;
+  }
+
+  &[aria-pressed="true"] {
+    color: var(--color-text-on-accent);
+    background: var(--color-accent-default);
+  }
+}
