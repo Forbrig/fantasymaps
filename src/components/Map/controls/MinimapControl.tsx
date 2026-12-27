@@ -2,13 +2,13 @@
 
 import { useEffect, useRef } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
+import { MAP_ASPECT_RATIO, MAP_CORNERS, MAP_MAX_LAT, MAP_MAX_LNG } from "@/lib/mapBounds";
 import { cssToken } from "@/lib/utils/cssToken";
 import styles from "./MinimapControl.module.scss";
 
-// The minimap always shows the whole world: 512px at zoom 0, scaled to its size.
-const MINIMAP_SIZE = 180;
-const OVERVIEW_ZOOM = Math.log2(MINIMAP_SIZE / 512);
-const MAX_LAT = 85.0511;
+// The minimap always shows the whole map: 512px at zoom 0, scaled to its width.
+const MINIMAP_WIDTH = 194;
+const OVERVIEW_ZOOM = Math.log2(MINIMAP_WIDTH / 512);
 const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v));
 
 // The full map image turns grainy at this size, so use a small pre-scaled one.
@@ -16,10 +16,9 @@ const OVERVIEW_STYLE: maplibregl.StyleSpecification = {
   version: 8,
   sources: {
     overview: {
-      type: "raster",
-      tiles: ["./minimap.jpg"],
-      tileSize: 512,
-      maxzoom: 0,
+      type: "image",
+      url: "./minimap.jpg",
+      coordinates: MAP_CORNERS,
     },
   },
   layers: [{ id: "overview", type: "raster", source: "overview" }],
@@ -86,10 +85,10 @@ export function MinimapControl({ mapRef }: MinimapControlProps) {
         if (!main || !mini.getSource("viewport-rect")) return;
 
         const bounds = main.getBounds();
-        const west = clamp(bounds.getWest(), 180);
-        const east = clamp(bounds.getEast(), 180);
-        const north = clamp(bounds.getNorth(), MAX_LAT);
-        const south = clamp(bounds.getSouth(), MAX_LAT);
+        const west = clamp(bounds.getWest(), MAP_MAX_LNG);
+        const east = clamp(bounds.getEast(), MAP_MAX_LNG);
+        const north = clamp(bounds.getNorth(), MAP_MAX_LAT);
+        const south = clamp(bounds.getSouth(), MAP_MAX_LAT);
 
         const ring = (w: number, e: number, n: number, sth: number) => [
           [w, n],
@@ -99,7 +98,12 @@ export function MinimapControl({ mapRef }: MinimapControlProps) {
           [w, n],
         ];
         const view = ring(west, east, north, south);
-        const world = ring(-180, 180, MAX_LAT, -MAX_LAT);
+        const world = ring(
+          -MAP_MAX_LNG,
+          MAP_MAX_LNG,
+          MAP_MAX_LAT,
+          -MAP_MAX_LAT,
+        );
         const setPolygon = (id: string, coordinates: number[][][]) =>
           (mini.getSource(id) as maplibregl.GeoJSONSource).setData({
             type: "Feature",
@@ -152,7 +156,10 @@ export function MinimapControl({ mapRef }: MinimapControlProps) {
       role="button"
       aria-label="Minimap — click to recenter"
     >
-      <div ref={miniContainerRef} className={styles.miniMapContainer} />
+      <div
+        ref={miniContainerRef}
+        style={{ width: MINIMAP_WIDTH, aspectRatio: MAP_ASPECT_RATIO }}
+      />
     </div>
   );
 }

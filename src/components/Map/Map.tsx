@@ -9,6 +9,7 @@ import {
 } from "react-map-gl/maplibre";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { useUiStore } from "@/lib/stores/uiStore";
+import { MAP_BOUNDS } from "@/lib/mapBounds";
 import { SEED_PLACES, CATEGORY_ZOOM_THRESHOLDS } from "@/types/place";
 import type { Place } from "@/types/place";
 import { RegionsOverlay } from "./RegionsOverlay";
@@ -217,7 +218,8 @@ export const Map = () => {
         style={{ width: "100%", height: "100%" }}
         mapStyle={mapStyle}
         minZoom={-3}
-        maxZoom={3}
+        maxZoom={3.5}
+        maxBounds={MAP_BOUNDS}
         onClick={handleMapClick}
         dragRotate={false}
         touchPitch={false}
@@ -225,6 +227,7 @@ export const Map = () => {
         onLoad={(event) => {
           // Keep pinch to zoom, but don't let two fingers rotate the map
           event.target.touchZoomRotate.disableRotation();
+          setZoom(event.target.getZoom());
           setMapLoaded(true);
         }}
         onMove={(event) => {

@@ -5,13 +5,26 @@
   "zoom": 0,
   "sources": {
     "middleearth": {
-      "type": "raster",
-      "tiles": [
-        "./tiles/{z}/{x}/{y}.jpg"
-      ],
-      "tileSize": 256,
-      "minzoom": 0,
-      "maxzoom": 0
+      "type": "image",
+      "url": "./tiles/0/0/0.jpg",
+      "coordinates": [
+        [
+          -180,
+          77.43
+        ],
+        [
+          180,
+          77.43
+        ],
+        [
+          180,
+          -77.43
+        ],
+        [
+          -180,
+          -77.43
+        ]
+      ]
     }
   },
   "layers": [
