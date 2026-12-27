@@ -1,6 +1,19 @@
 # FantasyMaps
 
-An open-source platform for exploring, annotating, and authoring fantasy maps in the browser. Built with Next.js 15, MapLibre GL, and Supabase.
+An interactive map to keep open while you read a fantasy book. When the story mentions a place you can't picture, search for it and see where it is, what it is, and what surrounds it.
+
+The first map is Middle-earth, from *The Lord of the Rings*. Open source, built with Next.js 15, MapLibre GL, and Supabase.
+
+## The Idea
+
+Fantasy books often print a map near the cover, but it is hard to follow the story on it. FantasyMaps works like Google Maps for those worlds: search a name, fly to it, and read a short summary.
+
+### What works today
+
+- Search places by name and fly to them
+- Open the lore of a place in a side panel
+- Show or hide types of places, and see region borders
+- Bookmark places (saved in your browser)
 
 ## Quick Start
 
