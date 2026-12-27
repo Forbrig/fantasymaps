@@ -6,23 +6,21 @@
 .input {
   width: 100%;
   padding: 10px 14px;
-  font-size: 14px;
-  font-family: inherit;
-  color: #e8ebf0;
-  background: rgba(15, 22, 32, 0.95);
-  border: 1px solid #2a3540;
-  border-radius: 8px;
+  font: var(--text-body);
+  color: var(--color-text-primary);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-accent);
+  border-radius: var(--radius-md);
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
-  backdrop-filter: blur(8px);
 
   &::placeholder {
-    color: #90989f;
+    color: var(--color-text-secondary);
   }
 
   &:focus {
-    border-color: #d4875a;
-    box-shadow: 0 0 0 3px rgba(212, 135, 90, 0.15);
+    border-color: var(--color-border-accent);
+    box-shadow: 0 0 0 3px var(--color-bg-accent-subtle);
   }
 
   // Remove the default search clear button (we handle clearing ourselves)
@@ -36,9 +34,9 @@
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  background: #0f1620;
-  border: 1px solid #2a3540;
-  border-radius: 8px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   overflow: hidden;
   max-height: 320px;
@@ -54,26 +52,26 @@
   flex-direction: column;
   gap: 2px;
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: background 0.1s;
 
   &:hover,
   &.active {
-    background: rgba(212, 135, 90, 0.12);
+    background: var(--color-bg-accent-subtle);
   }
 }
 
 .resultName {
-  font-size: 13px;
-  font-weight: 600;
-  color: #e8ebf0;
+  font: var(--text-label);
+  letter-spacing: var(--tracking-label);
+  color: var(--color-text-primary);
 }
 
 .resultSummary {
-  font-size: 11px;
-  color: #90989f;
-  line-height: 1.3;
+  font: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+  color: var(--color-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -82,8 +80,9 @@
 .noResults,
 .hint {
   padding: 12px;
-  font-size: 13px;
-  color: #90989f;
+  font: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+  color: var(--color-text-secondary);
   text-align: center;
   cursor: default;
 }
