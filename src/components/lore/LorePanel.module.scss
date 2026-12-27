@@ -1,0 +1,87 @@
+.summary {
+  font: var(--text-body);
+  letter-spacing: var(--tracking-body);
+  color: var(--color-text-secondary);
+}
+
+// ─── Meta data ───
+.meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0;
+}
+
+.metaItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.metaLabel {
+  font: var(--text-overline);
+  letter-spacing: var(--tracking-overline);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.metaValue {
+  font: var(--text-label);
+  letter-spacing: var(--tracking-label);
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+// ─── Body (markdown) ───
+.body {
+  font: var(--text-body);
+  letter-spacing: var(--tracking-body);
+  color: var(--color-text-body);
+
+  :global(p) {
+    margin-bottom: 10px;
+  }
+
+  :global(strong) {
+    color: var(--color-text-primary);
+    font-weight: 700;
+  }
+
+  :global(em) {
+    color: var(--color-text-accent);
+    font-style: italic;
+  }
+
+  :global(ul) {
+    margin-bottom: 10px;
+    padding-left: 20px;
+  }
+
+  :global(li) {
+    margin-bottom: 4px;
+  }
+
+  :global(h3) {
+    font: var(--text-subtitle);
+    letter-spacing: var(--tracking-subtitle);
+    color: var(--color-text-primary);
+    margin-top: 16px;
+    margin-bottom: 8px;
+  }
+}
+
+// ─── Tags ───
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag {
+  background: var(--color-bg-accent-subtle);
+  color: var(--color-text-accent);
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+}

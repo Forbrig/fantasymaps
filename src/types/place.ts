@@ -30,6 +30,19 @@ export interface Place {
   tags: string[];
 }
 
+/** Name of each category, for one place */
+export const CATEGORY_LABELS: Record<PlaceCategory, string> = {
+  city: "City",
+  town: "Town",
+  village: "Village",
+  landmark: "Landmark",
+  ruin: "Ruin",
+  dungeon: "Dungeon",
+  region: "Region",
+  mountain: "Mountain",
+  river: "River",
+};
+
 /**
  * Zoom threshold at which each category becomes visible.
  * Phase 2 issue #16: lower zoom = more zoomed out = fewer categories shown.
