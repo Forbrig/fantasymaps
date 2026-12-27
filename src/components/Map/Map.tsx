@@ -175,8 +175,12 @@ export const Map = () => {
         maxZoom={3}
         onClick={handleMapClick}
         dragRotate={false}
-        touchZoomRotate={false}
+        touchPitch={false}
         renderWorldCopies={false}
+        onLoad={(event) => {
+          // Keep pinch to zoom, but don't let two fingers rotate the map
+          event.target.touchZoomRotate.disableRotation();
+        }}
         onMove={(event) => {
           setZoom(event.viewState.zoom);
           setViewport({
