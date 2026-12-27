@@ -96,7 +96,7 @@ Key features:
 
 The Shire is known for its green rolling hills, cozy hobbit-holes, and a love of good food, ale, and pipe-weed. Its largest town is **Hobbiton**, and its chief settlement is **Michel Delving**.`,
     population: 300000,
-    foundedYear: -1014,
+    foundedYear: 1601,
     tags: ["hobbits", "peaceful", "third-age"],
   },
   {
