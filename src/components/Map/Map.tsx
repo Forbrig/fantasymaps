@@ -51,6 +51,7 @@ export const Map = () => {
 
   const mapRef = useRef<MapRef>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [mapLoaded, setMapLoaded] = useState(false);
 
   // Track the map container size for clustering calculations
   const containerRef = useRef<HTMLDivElement>(null);
@@ -123,7 +124,7 @@ export const Map = () => {
   // zoom is needed because clustering depends on the screen distance between
   // markers, which changes as zoom changes (markers move closer/farther apart).
   const { clusters, singlePlaces } = useMemo(() => {
-    if (!viewport.width || !viewport.height || !mapRef.current) {
+    if (!mapLoaded || !viewport.width || !viewport.height || !mapRef.current) {
       return { clusters: [] as Array<{ x: number; y: number; count: number }>, singlePlaces: visiblePlaces };
     }
     const map = mapRef.current.getMap();
@@ -171,7 +172,7 @@ export const Map = () => {
       singlePlaces: singlePlaces.map((s) => s.place),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visiblePlaces, viewport, zoom]);
+  }, [visiblePlaces, viewport, zoom, mapLoaded]);
 
   const handleMarkerClick = (place: Place) => {
     selectPlace(place.id);
@@ -206,6 +207,7 @@ export const Map = () => {
         onLoad={(event) => {
           // Keep pinch to zoom, but don't let two fingers rotate the map
           event.target.touchZoomRotate.disableRotation();
+          setMapLoaded(true);
         }}
         onMove={(event) => {
           setZoom(event.viewState.zoom);
