@@ -7,6 +7,7 @@ import { Search } from "@/components/Search";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { useUiStore } from "@/lib/stores/uiStore";
 import { FilterBar } from "./FilterBar";
+import { ThemeButton } from "./ThemeButton";
 import styles from "./AppLayout.module.scss";
 
 /**
@@ -33,10 +34,15 @@ export function AppLayout() {
         <div className={styles.search}>
           <Search />
         </div>
-        <FilterBar />
+        <div className={styles.filters}>
+          <FilterBar />
+        </div>
         <h1 className={styles.namePlate}>
           <span aria-hidden="true">◆</span> Fantasy Maps
         </h1>
+        <div className={styles.theme}>
+          <ThemeButton />
+        </div>
       </div>
 
       {openPanel && (
