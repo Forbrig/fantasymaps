@@ -1,95 +1,110 @@
 .root {
-  display: flex;
-  flex-direction: column;
+  position: relative;
   height: 100vh;
   height: 100dvh; // dynamic viewport height — handles mobile address bar
   overflow: hidden;
 }
 
-.grid {
-  display: grid;
-  flex: 1;
-  min-height: 0; // allows children to scroll independently
-  gap: 0;
-
-  // Desktop: 240px | 1fr | 400px
-  grid-template-columns: 240px 1fr 400px;
-  grid-template-rows: 1fr;
-  grid-template-areas: "left map sidebar";
-
-  .left {
-    grid-area: left;
-    overflow-y: auto;
-    background: var(--color-bg-surface);
-    border-right: 1px solid var(--color-border-default);
-  }
-
-  .mapArea {
-    grid-area: map;
-    position: relative;
-    min-width: 0;
-  }
-
-  .sidebar {
-    grid-area: sidebar;
-    overflow-y: auto;
-    background: var(--color-bg-surface);
-    border-left: 1px solid var(--color-border-default);
-  }
-}
-
-// Search overlay positioned over the map
-.searchOverlay {
+.topBar {
   position: absolute;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  width: min(360px, calc(100% - 32px));
+  top: var(--space-2xl);
+  right: var(--space-2xl);
+  left: var(--space-2xl);
+  z-index: 20;
+  display: flex;
+  gap: var(--space-lg);
+  align-items: center;
+  pointer-events: none; // the map stays draggable between the controls
+
+  > * {
+    pointer-events: auto;
+  }
 }
 
-// ─── Tablet: 1fr | 360px (no left panel) ───
-@media (max-width: 1024px) {
-  .grid {
-    grid-template-columns: 1fr 360px;
-    grid-template-areas: "map sidebar";
+.search {
+  flex-shrink: 0;
+  width: 400px;
+}
 
-    .left {
-      display: none;
+.namePlate {
+  flex-shrink: 0;
+  padding: 10px var(--space-lg);
+  margin-left: auto;
+  font: var(--text-heading);
+  letter-spacing: var(--tracking-heading);
+  color: var(--color-text-accent);
+  white-space: nowrap;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-accent);
+  border-radius: var(--radius-sm);
+}
+
+.panel {
+  position: absolute;
+  top: 84px;
+  bottom: var(--space-2xl);
+  left: var(--space-2xl);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 1360px) {
+  .namePlate {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .search,
+  .panel {
+    width: 340px;
+  }
+}
+
+// ─── Phone: search, then filters, and the panel as a bottom sheet ───
+@media (max-width: 640px) {
+  .topBar {
+    top: var(--space-md);
+    right: 0;
+    left: 0;
+    flex-direction: column;
+    gap: var(--space-sm);
+    align-items: stretch;
+
+    > :last-child,
+    > :nth-child(2) {
+      padding: 0 var(--space-md);
+    }
+  }
+
+  .search {
+    width: auto;
+    margin: 0 var(--space-md);
+  }
+
+  .panel {
+    top: 50%;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    animation: slideUp 0.25s ease-out;
+
+    > * {
+      flex: 1;
     }
   }
 }
 
-// ─── Mobile: single column, sidebar as bottom sheet ───
-@media (max-width: 640px) {
-  .grid {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr auto;
-    grid-template-areas:
-      "map"
-      "sidebar";
-    transition: grid-template-rows 0.3s ease;
-
-    // When sidebar is closed, collapse it to 0 height
-    &[data-sidebar-open="false"] {
-      grid-template-rows: 1fr 0;
-    }
-
-    &[data-sidebar-open="true"] {
-      grid-template-rows: 1fr 50vh; // half-screen bottom sheet
-    }
-
-    .sidebar {
-      border-left: none;
-      border-top: 1px solid var(--color-border-default);
-      box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
-    }
-
-    .searchOverlay {
-      width: calc(100% - 24px);
-      top: 12px;
-      left: 12px;
-      transform: none;
-    }
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
   }
 }

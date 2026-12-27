@@ -1,46 +1,53 @@
 "use client";
 
-import { Header } from "./Header";
-import { Footer } from "./Footer";
-import { LeftPanel } from "./LeftPanel";
+import { BookmarksPanel } from "@/components/lore/BookmarksPanel";
+import { LorePanel } from "@/components/lore/LorePanel";
 import { Map } from "@/components/Map";
-import { LoreSidebar } from "@/components/lore/LoreSidebar";
 import { Search } from "@/components/Search";
+import { useMapStore } from "@/lib/stores/mapStore";
 import { useUiStore } from "@/lib/stores/uiStore";
+import { FilterBar } from "./FilterBar";
 import styles from "./AppLayout.module.scss";
 
 /**
- * AppLayout — responsive 3-column layout.
+ * AppLayout — the map fills the screen and everything else floats over it.
  *
- * Desktop (>1024px):  240px left panel | flexible map | 400px sidebar
- * Tablet (641–1024px): flexible map | 360px sidebar (no left panel)
- * Mobile (≤640px):    single column — map fills screen, sidebar is a
- *                     bottom sheet toggled by the header button
- *
- * Phase 1 issue #15.
+ * Larger screens: search and panel on the left, filters on top.
+ * Phones (up to 640px): search and filters on top, panel as a bottom sheet.
  */
 export function AppLayout() {
-  const sidebarOpen = useUiStore((s) => s.sidebarOpen);
-  const toggleSidebar = useUiStore((s) => s.toggleSidebar);
+  const openPanel = useUiStore((s) => s.openPanel);
+  const setOpenPanel = useUiStore((s) => s.setOpenPanel);
+  const selectPlace = useMapStore((s) => s.selectPlace);
+
+  const closePanel = () => {
+    setOpenPanel(null);
+    selectPlace(null);
+  };
 
   return (
-    <div className={styles.root}>
-      <Header onToggleSidebar={toggleSidebar} />
-      <main className={styles.grid} data-sidebar-open={sidebarOpen}>
-        <aside className={styles.left}>
-          <LeftPanel />
+    <main className={styles.root}>
+      <Map />
+
+      <div className={styles.topBar}>
+        <div className={styles.search}>
+          <Search />
+        </div>
+        <FilterBar />
+        <h1 className={styles.namePlate}>
+          <span aria-hidden="true">◆</span> Fantasy Maps
+        </h1>
+      </div>
+
+      {openPanel && (
+        <aside className={styles.panel}>
+          {openPanel === "lore" ? (
+            <LorePanel onClose={closePanel} />
+          ) : (
+            <BookmarksPanel onClose={closePanel} />
+          )}
         </aside>
-        <section className={styles.mapArea}>
-          <div className={styles.searchOverlay}>
-            <Search />
-          </div>
-          <Map />
-        </section>
-        <aside className={styles.sidebar} aria-hidden={!sidebarOpen}>
-          <LoreSidebar />
-        </aside>
-      </main>
-      <Footer />
-    </div>
+      )}
+    </main>
   );
 }

@@ -3,6 +3,7 @@
 import { useState, useMemo, useRef, useEffect, useId } from "react";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { useUiStore } from "@/lib/stores/uiStore";
+import { FOCUS_ZOOM } from "@/lib/mapBounds";
 import { SEED_PLACES, type Place } from "@/types/place";
 import styles from "./Search.module.scss";
 
@@ -29,7 +30,7 @@ export function Search() {
 
   const selectPlace = useMapStore((s) => s.selectPlace);
   const flyTo = useMapStore((s) => s.flyTo);
-  const setSidebarOpen = useUiStore((s) => s.setSidebarOpen);
+  const setOpenPanel = useUiStore((s) => s.setOpenPanel);
 
   const results = useMemo(() => {
     if (!query.trim()) return [];
@@ -43,8 +44,8 @@ export function Search() {
 
   function choose(place: Place) {
     selectPlace(place.id);
-    flyTo({ longitude: place.lng, latitude: place.lat, zoom: 1.5 });
-    setSidebarOpen(true);
+    flyTo({ longitude: place.lng, latitude: place.lat, zoom: FOCUS_ZOOM });
+    setOpenPanel("lore");
     setQuery("");
     setOpen(false);
     setActiveIndex(-1);
@@ -77,6 +78,20 @@ export function Search() {
 
   return (
     <div className={styles.search}>
+      <svg
+        className={styles.icon}
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="7" />
+        <path d="M16.5 16.5L21 21" />
+      </svg>
       <input
         ref={inputRef}
         type="search"
