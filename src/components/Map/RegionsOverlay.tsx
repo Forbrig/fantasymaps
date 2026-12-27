@@ -140,14 +140,14 @@ const REGIONS: RegionFeature[] = [
 ];
 
 // Unified styling — all regions use the same color.
-const DEFAULT_FILL = "#c81e1e";
+const DEFAULT_FILL = "var(--color-map-pin)";
 const DEFAULT_FILL_OPACITY = 0.08;
-const DEFAULT_OUTLINE = "#c81e1e";
+const DEFAULT_OUTLINE = "var(--color-map-pin)";
 const DEFAULT_OUTLINE_WIDTH = 2;
 
-const SELECTED_FILL = "#c81e1e";
+const SELECTED_FILL = "var(--color-map-pin)";
 const SELECTED_FILL_OPACITY = 0.2;
-const SELECTED_OUTLINE = "#c81e1e";
+const SELECTED_OUTLINE = "var(--color-map-pin)";
 const SELECTED_OUTLINE_WIDTH = 2.5;
 
 interface RegionsOverlayProps {

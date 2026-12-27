@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
+import { cssToken } from "@/lib/utils/cssToken";
 import styles from "./MinimapControl.module.scss";
 
 // The minimap always shows the whole world: 512px at zoom 0, scaled to its size.
@@ -69,13 +70,13 @@ export function MinimapControl({ mapRef }: MinimapControlProps) {
           id: "viewport-mask-fill",
           type: "fill",
           source: "viewport-mask",
-          paint: { "fill-color": "#0f172a", "fill-opacity": 0.6 },
+          paint: { "fill-color": cssToken("--black"), "fill-opacity": 0.6 },
         });
         mini.addLayer({
           id: "viewport-rect-outline",
           type: "line",
           source: "viewport-rect",
-          paint: { "line-color": "#ff6b1a", "line-width": 3 },
+          paint: { "line-color": cssToken("--color-map-viewport"), "line-width": 3 },
         });
         updateViewport();
       });

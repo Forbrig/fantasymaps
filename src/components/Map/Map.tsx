@@ -273,9 +273,11 @@ export const Map = () => {
                     width: isSelected ? "24px" : "18px",
                     height: isSelected ? "24px" : "18px",
                     borderRadius: "50%",
-                    background: isSelected ? "#16a34a" : "#c81e1e",
-                    border: "2px solid #FFFFFF",
-                    boxShadow: "0 0 0 1.5px #1c1917, 0 2px 6px rgba(0,0,0,0.6)",
+                    background: isSelected
+                      ? "var(--color-map-pin-selected)"
+                      : "var(--color-map-pin)",
+                    border: "2px solid var(--color-map-pin-border)",
+                    boxShadow: "0 0 0 1.5px var(--black)",
                     transition: "width 0.15s, height 0.15s, background 0.15s",
                     flexShrink: 0,
                   }}
@@ -283,14 +285,13 @@ export const Map = () => {
                 />
                 <div
                   style={{
-                    color: "#FFFFFF",
-                    fontSize: isSelected ? "14px" : "12px",
-                    fontWeight: 700,
+                    color: "var(--color-map-label)",
+                    font: "var(--text-map-label)",
+                    letterSpacing: "var(--tracking-map-label)",
                     textTransform: "uppercase",
-                    letterSpacing: "0.5px",
                     whiteSpace: "nowrap",
-                    textShadow:
-                      "-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 4px #000, 0 0 4px #000",
+                    WebkitTextStroke: "4px var(--color-map-label-outline)",
+                    paintOrder: "stroke fill",
                     pointerEvents: "none",
                     userSelect: "none",
                   }}
