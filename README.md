@@ -1,19 +1,22 @@
-# FantasyMaps
+# Fantasy Maps
 
 An interactive map to keep open while you read a fantasy book. When the story mentions a place you can't picture, search for it and see where it is, what it is, and what surrounds it.
 
-The first map is Middle-earth, from *The Lord of the Rings*. Open source, built with Next.js 15, MapLibre GL, and Supabase.
+The first map is Middle-earth, from *The Lord of the Rings*.
+
+**[Open the map](https://forbrig.github.io/fantasymaps/)**
 
 ## The Idea
 
-Fantasy books often print a map near the cover, but it is hard to follow the story on it. FantasyMaps works like Google Maps for those worlds: search a name, fly to it, and read a short summary.
+Fantasy books often print a map near the cover, but it is hard to follow the story on it. Fantasy Maps works like Google Maps for those worlds: search a name, fly to it, and read a short summary.
 
 ### What works today
 
-- Search places by name and fly to them
-- Open the lore of a place in a side panel
-- Show or hide types of places, and see region borders
-- Bookmark places (saved in your browser)
+- Search for a place by name and fly to it
+- Press a city, landmark or region to read about it
+- Show only cities, landmarks, regions, mountains or rivers
+- Save bookmarks in your browser
+- Switch between a light and a dark theme, on desktop or phone
 
 ### What is planned
 
@@ -25,113 +28,62 @@ Later, the same tools could be used for maps of real events, such as a universit
 
 The full plan is on the [project board](https://github.com/users/Forbrig/projects/1).
 
-## Quick Start
+## Run it on your computer
 
-### Prerequisites
+You need [Bun](https://bun.sh) 1.3 or newer, or Node.js 20 or newer (then use `npm` instead of `bun`).
 
-- Node.js 20+ (or [Bun](https://bun.sh) 1.3+, recommended)
-- A Supabase project (free tier — sign up at [supabase.com](https://supabase.com))
+```bash
+git clone https://github.com/Forbrig/fantasymaps.git
+cd fantasymaps
+bun install
+bun run dev
+```
 
-### Setup
-
-1. **Clone and install:**
-
-   ```bash
-   git clone https://github.com/Forbrig/fantasymaps.git
-   cd fantasymaps
-   bun install
-   ```
-
-2. **Configure environment variables:**
-
-   ```bash
-   cp .env.example .env.local
-   ```
-
-   Edit `.env.local` and fill in the values from your Supabase project dashboard (Project Settings → API):
-
-   - `NEXT_PUBLIC_SUPABASE_URL` — your project URL
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — the anon public key (safe for the browser)
-   - `SUPABASE_SERVICE_ROLE_KEY` — the service-role key (server-only, never expose)
-   - `NEXT_PUBLIC_SITE_URL` — `http://localhost:3000` for local dev
-
-3. **Run the database migration:**
-
-   Open the Supabase SQL Editor and paste the contents of `supabase/migrations/00001_init.sql`. Click Run. This creates the `profiles` table, enables Row-Level Security, and installs a trigger that auto-creates a profile when a user signs up.
-
-4. **Start the dev server:**
-
-   ```bash
-   bun run dev
-   ```
-
-   Open [http://localhost:3000](http://localhost:3000) to see the app.
+Then open [http://localhost:3000](http://localhost:3000). There is nothing else to set up.
 
 ## Scripts
 
-| Script | Description |
+| Script | What it does |
 | --- | --- |
-| `bun run dev` | Start the dev server with Turbopack |
-| `bun run build` | Production build |
-| `bun run start` | Start the production server |
-| `bun run lint` | Run ESLint |
-| `bun run typecheck` | Run `tsc --noEmit` to check types |
-| `bun run test:unit` | Run unit tests once (Vitest) |
-| `bun run test:watch` | Run unit tests in watch mode |
-| `bun run test:coverage` | Run unit tests with coverage report |
+| `bun run dev` | Start the app and reload it as you edit |
+| `bun run build` | Build the app |
+| `bun run start` | Run the built app |
+| `bun run lint` | Check the code style |
+| `bun run typecheck` | Check the types |
+| `bun run test:unit` | Run all tests once |
+| `bun run test:watch` | Run the tests again as you edit |
+| `bun run test:coverage` | Show how much of the code the tests cover |
 
-## Project Structure
+## How the code is organized
+
+Built with Next.js 15, React 19, MapLibre GL, Zustand and SCSS modules.
 
 ```
-fantasymaps/
-├── .github/workflows/ci.yml         # Lint + typecheck + test + build on every PR
-├── .env.example                     # Template for env vars (committed)
-├── .env.local                       # Real env vars (gitignored)
-├── next.config.ts                   # Vercel-ready config with CSP headers
-├── supabase/
-│   └── migrations/                  # Numbered SQL migrations
-│       └── 00001_init.sql           # Phase 0: profiles table + RLS + trigger
-├── src/
-│   ├── app/                         # Next.js App Router
-│   ├── components/
-│   │   ├── Map/                     # The map, its pins, regions and minimap
-│   │   ├── Search/                  # Search bar with autocomplete
-│   │   ├── lore/                    # Place details and bookmarks
-│   │   ├── layout/                  # Screen layout, filters and theme button
-│   │   ├── ui/                      # Shared pieces, such as the panel
-│   │   └── Providers/               # react-map-gl provider
-│   ├── lib/                         # Logic as plain functions
-│   │   ├── stores/                  # Shared state (Zustand)
-│   │   ├── supabase/                # Browser and server clients
-│   │   └── utils/
-│   ├── styles/tokens.css            # Colors, spacing and text styles
-│   └── types/                       # Place type and the Middle-earth places
-└── tests/
-    ├── setup.ts                     # Vitest setup (jest-dom, matchMedia mock)
-    └── unit/
+src/
+├── app/                 # The page
+├── components/
+│   ├── Map/             # The map, its pins, groups, regions and minimap
+│   ├── Search/          # Search box with suggestions
+│   ├── lore/            # Place details and bookmarks
+│   ├── layout/          # Screen layout, filters and theme button
+│   └── ui/              # Shared pieces, such as the panel
+├── hooks/               # What the map does: loading, camera, groups
+├── lib/                 # Logic as plain functions
+│   └── stores/          # Shared state
+├── styles/tokens.css    # Colors, spacing and text styles
+└── types/               # What a place is, and the Middle-earth places
+tests/
+├── unit/                # One piece of logic at a time
+└── integration/         # What a reader does, such as searching for a place
 ```
 
-## Deployment
+## Publishing
 
-The app deploys to [Vercel](https://vercel.com) (free tier). The old GitHub Pages workflow has been removed because the app now uses Server Components and Server Actions, which require a Node.js runtime.
+Every push to `main` runs the checks and tests. If they pass, the site is published to [GitHub Pages](https://forbrig.github.io/fantasymaps/). The steps are in `.github/workflows/ci.yml`.
 
-To deploy:
+## Accounts and database (not in use yet)
 
-1. Push the repo to GitHub.
-2. Go to [vercel.com/new](https://vercel.com/new) and import the repo.
-3. In the Vercel project settings, add the same environment variables as in `.env.local`.
-4. Deploy. Vercel will run `bun run build` automatically.
-
-## Phase 0 — What Changed
-
-Key changes that **Phase 0 (Foundation & Refactor)** made to the original prototype:
-
-- **Supabase integration**: browser + server client factories, profiles table with RLS, auto-create-on-signup trigger
-- **Zustand stores**: replaced the old React Context `MapProvider` with `mapStore` (selective subscriptions, no re-render storms)
-- **Vitest**: unit tests for stores, jsdom environment, `@testing-library/jest-dom` matchers
-- **GitHub Actions CI**: lint → typecheck → unit tests → build on every PR
-- **Vercel-ready config**: removed `output: "export"`, added strict CSP headers, `next/image` with Supabase Storage domain
-- **Removed**: old GitHub Pages workflow, `basePath`/`assetPrefix` (Vercel doesn't need them)
+User accounts are planned with [Supabase](https://supabase.com). The first pieces are in `supabase/` and `src/lib/supabase/`, and `.env.example` lists the settings they will need. The app doesn't use any of it today. Accounts will also need a server, which GitHub Pages doesn't offer.
 
 ## License
 
