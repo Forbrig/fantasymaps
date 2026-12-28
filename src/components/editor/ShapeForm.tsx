@@ -20,10 +20,30 @@ interface ShapeFormProps {
   others: Pick<MapShape, "name">[];
 }
 
-/** ShapeForm — what a shape is, and what it is called. */
-export function ShapeForm({ shape, onChange, names, others }: ShapeFormProps) {
-  const id = useId();
+/** ShapeForm — what a shape is called. */
+export function ShapeForm(props: ShapeFormProps) {
+  const { shape, onChange, names, others } = props;
   const warning = nameWarning(shape.name.trim(), others, names);
+  return (
+    <div className={styles.field}>
+      <label className={styles.field}>
+        <span>Name</span>
+        <input
+          className={styles.input}
+          value={shape.name}
+          placeholder="Can stay empty"
+          onChange={(event) => onChange({ name: event.target.value })}
+        />
+      </label>
+      {warning && <p className={styles.warning}>{warning}</p>}
+    </div>
+  );
+}
+
+/** ShapeDetails — the less common changes: another kind, or a name written nearby. */
+export function ShapeDetails(props: Omit<ShapeFormProps, "others">) {
+  const { shape, onChange, names } = props;
+  const id = useId();
   const nearby = nearbyNames(names, shape.outline, shape.kind);
 
   return (
@@ -42,18 +62,6 @@ export function ShapeForm({ shape, onChange, names, others }: ShapeFormProps) {
           </label>
         ))}
       </fieldset>
-      <div className={styles.field}>
-        <label className={styles.field}>
-          <span>Name</span>
-          <input
-            className={styles.input}
-            value={shape.name}
-            placeholder="Can stay empty"
-            onChange={(event) => onChange({ name: event.target.value })}
-          />
-        </label>
-        {warning && <p className={styles.warning}>{warning}</p>}
-      </div>
       {nearby.some((name) => name !== shape.name) && (
         <div className={styles.choices} role="group" aria-label="Names written here">
           {nearby.map((name) => (

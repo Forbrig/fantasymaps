@@ -73,6 +73,12 @@
   border-bottom: 1px solid var(--color-border-default);
 }
 
+.row[data-hovered] {
+  background: var(--color-bg-accent-subtle);
+  box-shadow: 0 0 0 6px var(--color-bg-accent-subtle);
+  clip-path: inset(0 -6px);
+}
+
 .rowText {
   display: flex;
   flex: 1;
@@ -189,6 +195,14 @@
   }
 }
 
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  align-items: flex-start;
+  padding-top: var(--space-sm);
+}
+
 // ─── On the map ───
 
 .name {
@@ -213,6 +227,16 @@
   stroke: var(--color-map-river);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
+}
+
+.water,
+.forest,
+.mountains,
+.region {
+  &[data-hovered] {
+    fill-opacity: 0.65;
+    stroke-width: 4;
+  }
 }
 
 .forest {

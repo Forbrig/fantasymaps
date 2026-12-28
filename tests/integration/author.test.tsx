@@ -18,6 +18,7 @@ const reader = vi.hoisted(() => ({
   readNameAt: vi.fn(),
   suggest: vi.fn(),
   traceAt: vi.fn(),
+  traceLines: vi.fn(),
   describe: vi.fn(),
   stop: vi.fn(),
 }));
@@ -26,6 +27,13 @@ vi.mock("@/lib/editor/mapReader", () => ({
   MapReader: vi.fn(function () {
     return reader;
   }),
+}));
+
+// The test browser can't draw a real map
+vi.mock("@/components/editor/MapPreview", () => ({
+  MapPreview: ({ worldMap }: { worldMap: { title: string } }) => (
+    <div data-testid="preview">{worldMap.title}</div>
+  ),
 }));
 
 const square = (x: number, y: number, size = 100): Outline => [
@@ -61,6 +69,7 @@ beforeEach(async () => {
   URL.revokeObjectURL = () => {};
   reader.readNames.mockResolvedValue([name("Old Forest"), name("Bre", true)]);
   reader.suggest.mockResolvedValue(suggestions);
+  reader.traceLines.mockResolvedValue(square(600, 400, 50));
   const { MapReader } = await import("@/lib/editor/mapReader");
   vi.mocked(MapReader).mockImplementation(function () {
     return reader as never;
@@ -77,19 +86,20 @@ describe("an author", () => {
     fireEvent.change(screen.getByDisplayValue("Bre"), { target: { value: "Bree" } });
     press("Confirm names");
 
-    await heading("Check the shapes");
+    await heading("Is this a forest?");
     expect(screen.getByText("Suggestion 1 of 3")).toBeVisible();
     expect(screen.getByLabelText("Name")).toHaveValue("Old Forest");
-    press("Approve");
+    press("Yes, add it");
     expect(screen.getByText("Suggestion 2 of 3")).toBeVisible();
-    press("Skip");
+    press("No, skip");
     fireEvent.click(screen.getByLabelText("Region"));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Shire" } });
-    press("Approve");
+    press("Yes, add it");
 
     await heading("2 shapes on the map");
     press("Go to Finish");
     await heading("Your map is ready");
+    expect(screen.getByTestId("preview")).toHaveTextContent("My map");
     fireEvent.change(screen.getByLabelText("Book or world"), {
       target: { value: "A book" },
     });
@@ -105,13 +115,14 @@ describe("an author", () => {
         { kind: "region", name: "Shire" },
       ],
       skipped: [suggestions[1].outline],
+      lines: square(600, 400, 50),
     });
   });
 
   it("approves a whole round at once", async () => {
     await openEditor({ step: "shapes", names: [] });
-    await heading("Check the shapes");
-    press("Approve all 3");
+    await heading("Is this a forest?");
+    press("Add all 3");
     await heading("3 shapes on the map");
   });
 
@@ -127,7 +138,7 @@ describe("an author", () => {
     await openEditor();
     expect(await screen.findByRole("alert")).toHaveTextContent("could not be read");
     press("Skip names");
-    await heading("Check the shapes");
+    await heading("Is this a forest?");
   });
 
   it("changes and removes a shape, and nothing is suggested again on return", async () => {
@@ -143,6 +154,19 @@ describe("an author", () => {
     press("Change Mirkwood");
     press("Remove");
     await heading("0 shapes on the map");
+  });
+
+  it("lights up a shape from the list and from the map", async () => {
+    const shape = { id: "s", kind: "forest" as const, name: "Wood", outline: square(0, 0) };
+    await openEditor({ step: "shapes", names: [], shapes: [shape] });
+    const row = screen.getByRole("listitem");
+    const onMap = screen.getByTestId("map-stage").querySelector("path.forest, path[class*=forest]")!;
+    fireEvent.pointerEnter(row);
+    expect(onMap).toHaveAttribute("data-hovered");
+    fireEvent.pointerLeave(row);
+    expect(onMap).not.toHaveAttribute("data-hovered");
+    fireEvent.pointerEnter(onMap);
+    expect(row).toHaveAttribute("data-hovered");
   });
 
   it("finds the map again on the page with all maps", async () => {

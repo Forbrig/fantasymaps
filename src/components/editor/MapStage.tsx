@@ -35,6 +35,8 @@ export interface MapStageProps {
   spotlight?: Outline | null;
   /** While there is a brush, dragging paints instead of moving the map */
   brush?: Brush | null;
+  /** A name to show at a spot of the map */
+  label?: { text: string; at: Point } | null;
   /** The author pressed a spot, without dragging */
   onPress?: (point: Point) => void;
 }
@@ -43,8 +45,8 @@ const DRAG_STARTS_AT = 6;
 
 /** MapStage — the picture to work on. Drag to move, scroll or pinch to zoom. */
 export function MapStage(props: MapStageProps) {
-  const { picture, width, height, children, focus, spotlight, brush, onPress } =
-    props;
+  const { picture, width, height, children, focus, spotlight, brush } = props;
+  const { label, onPress } = props;
   const root = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<StageView>({ x: 0, y: 0, scale: 0.2 });
   const [isGliding, setIsGliding] = useState(false);
@@ -119,15 +121,17 @@ export function MapStage(props: MapStageProps) {
   ];
 
   const onPointerDown = (event: PointerEvent) => {
-    if (event.button) return;
+    // The middle button always moves the map, also while painting
+    const isMiddle = event.button === 1;
+    if (event.button && !isMiddle) return;
     const spot = spotOf(event);
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, spot);
     setIsGliding(false);
     const isFirst = pointers.current.size === 1;
-    pressed.current = isFirst ? spot : null;
+    pressed.current = isFirst && !isMiddle ? spot : null;
     // A second finger means zooming, not painting
-    setStroke(brush && isFirst ? [toPicture(spot)] : []);
+    setStroke(brush && isFirst && !isMiddle ? [toPicture(spot)] : []);
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -187,6 +191,8 @@ export function MapStage(props: MapStageProps) {
       data-testid="map-stage"
       data-brush={brush ? "" : undefined}
       onPointerDown={onPointerDown}
+      // Browsers scroll with the middle button, unless they are told not to
+      onMouseDown={(event) => event.button === 1 && event.preventDefault()}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
@@ -224,6 +230,17 @@ export function MapStage(props: MapStageProps) {
           />
         )}
       </svg>
+      {label && (
+        <span
+          className={styles.label}
+          style={{
+            left: label.at[0] * view.scale + view.x,
+            top: label.at[1] * view.scale + view.y,
+          }}
+        >
+          {label.text}
+        </span>
+      )}
       <div
         className={styles.zoom}
         onPointerDown={(event) => event.stopPropagation()}
