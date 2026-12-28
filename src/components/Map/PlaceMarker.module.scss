@@ -64,27 +64,3 @@
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--color-map-label-outline);
 }
-
-// The picture has the name already, so this one only shows when it is needed
-.pin[data-name-drawn] {
-  .name {
-    position: absolute;
-    top: 100%;
-    opacity: 0;
-  }
-
-  .dot {
-    width: 14px;
-    height: 14px;
-  }
-
-  &:hover .name,
-  &:focus-visible .name,
-  &[aria-pressed="true"] .name {
-    opacity: 1;
-  }
-}
-
-.region[data-name-drawn]:not(:hover, :focus-visible, [aria-pressed="true"]) {
-  opacity: 0;
-}

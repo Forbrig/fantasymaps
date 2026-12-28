@@ -48,8 +48,7 @@ describe("toWorldMap", () => {
     expect(regionAt(world, mirkwood.lng, mirkwood.lat)?.name).toBe("Mirkwood");
     expect(regionAt(world, bree.lng, bree.lat)).toBeUndefined();
     expect(bree.lng).toBeCloseTo(72);
-    // Just under the drawn name
-    expect(world.hasDrawnNames).toBe(true);
+    expect(world.hasNamesOnPicture).toBe(true);
     expect(bree.lat).toBeLessThan(mapBounds(world)[3]);
   });
 });

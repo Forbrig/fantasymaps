@@ -1,13 +1,15 @@
-import type { WorldMap } from "@/types/worldMap";
+import type { Drawing, WorldMap } from "@/types/worldMap";
+import drawing from "./middle-earth.drawing.json";
 
 export const middleEarth: WorldMap = {
   id: "middle-earth",
   title: "Middle-earth",
   book: "The Lord of the Rings",
   picture: "/maps/middle-earth/map.jpg",
-  minimap: "/maps/middle-earth/minimap.jpg",
+  minimap: "/maps/middle-earth/card.jpg",
   width: 3525,
   height: 2475,
+  drawing: drawing as unknown as Drawing,
   places: [
   // ─── Regions (always visible) ───
   {

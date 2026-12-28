@@ -15,6 +15,10 @@ interface MapState {
   /** Opens another map, with nothing selected */
   openMap: (map: WorldMap) => void;
 
+  /** The original picture covers the drawn map */
+  isPictureShown: boolean;
+  togglePicture: () => void;
+
   zoom: number;
   setZoom: (zoom: number) => void;
 
@@ -33,7 +37,16 @@ interface MapState {
 
 export const useMapStore = create<MapState>((set) => ({
   map: DEFAULT_MAP,
-  openMap: (map) => set({ map, selectedPlaceId: null, pendingFlyTo: null }),
+  openMap: (map) =>
+    set({
+      map,
+      selectedPlaceId: null,
+      pendingFlyTo: null,
+      isPictureShown: false,
+    }),
+
+  isPictureShown: false,
+  togglePicture: () => set((s) => ({ isPictureShown: !s.isPictureShown })),
 
   zoom: 0,
   setZoom: (zoom) => set({ zoom }),

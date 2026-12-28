@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ThemeButton } from "@/components/layout/ThemeButton";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import iconButton from "@/components/ui/IconButton.module.scss";
 import { Panel } from "@/components/ui/Panel";
 import { useEditorStore } from "@/lib/stores/editorStore";
@@ -32,11 +32,13 @@ interface EditorFrameProps {
   /** Buttons that float over the map */
   toolbar?: ReactNode;
   stage?: Omit<MapStageProps, "picture" | "width" | "height">;
+  /** Shown instead of the picture to work on */
+  preview?: ReactNode;
 }
 
 /** EditorFrame — the steps on top, the map, and a panel with what to do now. */
 export function EditorFrame(props: EditorFrameProps) {
-  const { map, picture, title, panel, toolbar, stage } = props;
+  const { map, picture, title, panel, toolbar, stage, preview } = props;
   const saved = useEditorStore((s) => s.saved);
   const update = useEditorStore((s) => s.update);
   const step = EDITOR_STEPS.indexOf(map.step);
@@ -78,20 +80,24 @@ export function EditorFrame(props: EditorFrameProps) {
           ))}
         </nav>
         <div className={styles.actions}>
-          <ButtonLink href={`/?map=${map.id}`}>
-            Preview map
-          </ButtonLink>
+          {map.names && map.step !== "finish" && (
+            <Button onClick={() => void update({ step: "finish" })}>
+              Preview map
+            </Button>
+          )}
           <ThemeButton />
         </div>
       </header>
 
       <div className={styles.stage}>
-        <MapStage
-          picture={picture}
-          width={map.width}
-          height={map.height}
-          {...stage}
-        />
+        {preview ?? (
+          <MapStage
+            picture={picture}
+            width={map.width}
+            height={map.height}
+            {...stage}
+          />
+        )}
         {toolbar && <div className={styles.toolbar}>{toolbar}</div>}
       </div>
 

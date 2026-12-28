@@ -83,15 +83,21 @@ export class PatternFinder {
   find(done: Mask, sea: Mask | null): FoundArea[] {
     const taken = this.grow(done, 2);
     const free = (mask: Mask) => mask.map((v, i) => (v && !taken[i] ? 1 : 0));
+    const water = this.findWater(taken, sea);
+    // Close to the sea, dense ink is the coast and not a forest or mountain
+    const coast = water.sea && this.grow(water.sea, 9);
+    const isCoast = ({ pixels }: Part) =>
+      !!coast &&
+      pixels.reduce((sum, i) => sum + coast[i], 0) > pixels.length * 0.35;
     const areas = (mask: Mask, kind: ShapeKind, smallest: number) =>
       this.parts(free(mask))
-        .filter((part) => part.pixels.length >= smallest)
+        .filter((part) => part.pixels.length >= smallest && !isCoast(part))
         .map((part) => this.cut(part, kind));
 
     return [
       ...areas(this.forest, "forest", 350),
       ...areas(this.open(free(this.mountains), 3), "mountains", 330),
-      ...this.findWater(taken, sea),
+      ...water.areas,
     ].sort((a, b) => b.size - a.size);
   }
 
@@ -129,6 +135,27 @@ export class PatternFinder {
       .sort((a, b) => b.size - a.size);
   }
 
+  /**
+   * Long thin lines, such as rivers, roads and walls. `done` is where shapes and
+   * names are, and `sea` is all water on the map.
+   */
+  findLines(done: Mask, sea: Mask): FoundArea[] {
+    const near = this.grow(done, 4);
+    const coast = this.grow(sea, 16);
+    const { width, height } = this;
+    const free = this.ink.map((v, i) => {
+      const x = i % width;
+      const isEdge = x < 8 || x > width - 9 || i < width * 8 || i > width * (height - 8);
+      return v && !near[i] && !coast[i] && !isEdge ? 1 : 0;
+    });
+    return this.parts(free, true)
+      .filter(({ pixels, left, right, top, bottom }) => {
+        const length = Math.hypot(right - left, bottom - top);
+        return length > 45 && pixels.length < length * 16;
+      })
+      .map((part) => this.cut(part, "region", 1));
+  }
+
   /** Points in quiet places, where the open sea could be */
   quietPoints(): [number, number][] {
     const { width, height } = this;
@@ -149,19 +176,19 @@ export class PatternFinder {
   }
 
   /** Lines that touch the sea belong to it. Other closed groups of lines are lakes. */
-  private findWater(taken: Mask, sea: Mask | null): FoundArea[] {
-    const coast = sea && this.grow(sea, 6);
-    const shore = sea && Uint8Array.from(sea);
+  private findWater(
+    taken: Mask,
+    sea: Mask | null,
+  ): { areas: FoundArea[]; sea: Mask | null } {
+    const shore = sea && this.addCoastLines(sea);
+    const coast = shore && this.grow(shore, 6);
     const isFree = ({ pixels }: Part) =>
       pixels.reduce((sum, i) => sum + taken[i], 0) < pixels.length * 0.3;
     const lakes: FoundArea[] = [];
 
     for (const { pixels } of this.parts(this.lines, true)) {
-      if (coast && pixels.some((i) => coast[i])) {
-        for (const i of pixels) shore![i] = 1;
+      if (pixels.length < 900 || (shore && pixels.some((i) => shore[i])))
         continue;
-      }
-      if (pixels.length < 900) continue;
       const mask = new Uint8Array(this.ink.length);
       for (const i of pixels) mask[i] = 1;
       for (const lake of this.parts(
@@ -178,13 +205,35 @@ export class PatternFinder {
       }
     }
 
-    if (!shore) return lakes;
-    const [openSea] = this.parts(
-      this.open(this.fillHoles(this.close(shore, 10)), 3),
-    ).sort((a, b) => b.pixels.length - a.pixels.length);
-    return openSea && isFree(openSea)
-      ? [...lakes, { ...this.cut(openSea, "water"), isSea: true }]
-      : lakes;
+    if (!shore) return { areas: lakes, sea: null };
+    // Every sea is big. Islands stay holes in it.
+    const water = this.open(this.fillHoles(this.close(shore, 6), 260), 3);
+    const seas = this.parts(water)
+      .filter((part) => part.pixels.length > this.ink.length * 0.02)
+      .filter(isFree)
+      .map((part) => ({ ...this.cut(part, "water"), isSea: true }));
+    return { areas: [...lakes, ...seas], sea: water };
+  }
+
+  /** Old maps draw several lines along the coast. Each one touches the one before it. */
+  private addCoastLines(sea: Mask): Mask {
+    const water = Uint8Array.from(sea);
+    const thin = this.ink.map((v, i) =>
+      (v && !this.forest[i] && !this.mountains[i]) || this.lines[i] ? 1 : 0,
+    );
+    let lines = this.parts(thin, true).filter(
+      ({ left, right, top, bottom }) =>
+        Math.hypot(right - left, bottom - top) > 25,
+    );
+    for (let round = 0; round < 6; round++) {
+      const near = this.grow(water, 8);
+      const touches = ({ pixels }: Part) => pixels.some((i) => near[i]);
+      const found = lines.filter(touches);
+      if (!found.length) break;
+      for (const { pixels } of found) for (const i of pixels) water[i] = 1;
+      lines = lines.filter((part) => !found.includes(part));
+    }
+    return water;
   }
 
   /** Marks the middle of every small closed cell, such as a drawn tree */
@@ -284,10 +333,11 @@ export class PatternFinder {
   /** Removes thin and small bits */
   private open = (mask: Mask, r: number) => this.grow(this.shrink(mask, r), r);
 
-  private fillHoles(mask: Mask): Mask {
+  private fillHoles(mask: Mask, biggest = Infinity): Mask {
     const filled = Uint8Array.from(mask);
     for (const hole of this.parts(mask.map((v) => 1 - v)))
       if (
+        hole.pixels.length <= biggest &&
         hole.left > 0 &&
         hole.top > 0 &&
         hole.right < this.width - 1 &&
@@ -340,7 +390,7 @@ export class PatternFinder {
   }
 
   /** One area as a small soft-edged picture, ready to be traced */
-  private cut(part: Part, kind: ShapeKind): FoundArea {
+  private cut(part: Part, kind: ShapeKind, soften = 2): FoundArea {
     const pad = 6;
     const x0 = part.left - pad;
     const y0 = part.top - pad;
@@ -356,8 +406,8 @@ export class PatternFinder {
       for (let x = 0; x < width; x++) {
         let sum = 0;
         let count = 0;
-        for (let ny = Math.max(0, y - 2); ny <= Math.min(height - 1, y + 2); ny++)
-          for (let nx = Math.max(0, x - 2); nx <= Math.min(width - 1, x + 2); nx++) {
+        for (let ny = Math.max(0, y - soften); ny <= Math.min(height - 1, y + soften); ny++)
+          for (let nx = Math.max(0, x - soften); nx <= Math.min(width - 1, x + soften); nx++) {
             sum += mask[ny * width + nx];
             count++;
           }

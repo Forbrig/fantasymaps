@@ -1,4 +1,4 @@
-import type { MapName, Outline, Point, ShapeKind } from "@/types/editorMap";
+import type { MapName, MapShape, Outline, Point, ShapeKind } from "@/types/editorMap";
 import type { PatternActions } from "@/workers/findPatterns.worker";
 import type { NameActions, ReadProgress } from "@/workers/readNames.worker";
 import { type Actions, WorkerClient } from "@/workers/rpc";
@@ -8,7 +8,7 @@ import type { FoundArea, Mask } from "./findPatterns";
 import {
   isInside,
   labelPoint,
-  nameOutline,
+  nameAreas,
   outlineArea,
   outlineBox,
 } from "./geometry";
@@ -64,7 +64,7 @@ export class MapReader {
   private image?: Promise<ImageBitmap>;
   private candidates: Candidate[] | null = null;
   private attempt: 1 | 2 | 3 = 1;
-  private sea: Outline | null = null;
+  private sea: Outline = [];
 
   constructor(
     private readonly picture: Blob,
@@ -226,18 +226,19 @@ export class MapReader {
     const grid = this.grid(FIRST_WIDTH);
     const patterns = this.startPatterns();
     const pixels = pictureOf(await this.loadImage(), grid);
+    const tones = pixels.filter((_, i) => i % 4 === 1);
     const { quietPoints, lines } = await patterns.call(
       "look",
       [pixels, grid.width, grid.height],
       [pixels.buffer],
     );
-    const sea = await this.findSea(quietPoints, lines, onStatus);
+    const sea = await this.findSea(quietPoints, lines, tones, onStatus);
     onStatus("Looking over the whole map");
     const nothing = new Uint8Array(grid.width * grid.height);
     const found = await patterns.call("find", [nothing, sea]);
     this.attempt = 1;
     this.candidates = this.toCandidates(found, FIRST_WIDTH);
-    this.sea = this.candidates.find((c) => c.isSea)?.outline ?? null;
+    this.sea = this.candidates.filter((c) => c.isSea).flatMap((c) => c.outline);
   }
 
   /** Each later look works in another way, and only where the map is still empty */
@@ -255,12 +256,12 @@ export class MapReader {
       [
         ...there.shapes.map((shape) => shape.outline),
         ...there.skipped,
-        ...(this.attempt === 3 ? there.names.map(nameOutline) : []),
+        ...(this.attempt === 3 ? nameAreas(there.names) : []),
       ],
       this,
       grid,
     );
-    const sea = this.sea && maskOf([this.sea], this, grid);
+    const sea = this.sea.length ? maskOf([this.sea], this, grid) : null;
     const found = await patterns.call("findRest", [done, sea, this.attempt]);
     const candidates = this.toCandidates(found, SHARP_WIDTH);
     this.candidates!.push(...candidates);
@@ -271,6 +272,7 @@ export class MapReader {
   private async findSea(
     quietPoints: Point[],
     lines: Mask,
+    tones: Uint8ClampedArray,
     onStatus: OnStatus,
   ): Promise<Mask | null> {
     if (!quietPoints.length) return null;
@@ -284,7 +286,9 @@ export class MapReader {
     const { width, height } = this.grid(FIRST_WIDTH);
     const cell = this.width / width;
     const scale = MODEL_SIZE / Math.max(width, height);
+    let sea: Mask | null = null;
     for (const [x, y] of quietPoints) {
+      if (sea?.[Math.round(y) * width + Math.round(x)]) continue;
       const result = await tracer.call("click", ["map", x * scale, y * scale]);
       for (const i of [1, 2, 3]) {
         if (result.scores[i] <= 0.95) continue;
@@ -294,10 +298,17 @@ export class MapReader {
         );
         if (!water.length) continue;
         const mask = this.mask([water]);
-        if (isOpenSea(mask, lines, width)) return mask;
+        if (!isOpenSea(mask, lines, width)) continue;
+        if (!sea) sea = mask;
+        // Land can look like a sea too. Only trust another one if the map shows
+        // which is which: the same tone as the first, and different from the rest.
+        else if (isSameTone(mask, sea, tones))
+          sea = sea.map((v, at) => v | mask[at]);
+        else continue;
+        break;
       }
     }
-    return null;
+    return sea;
   }
 
   /** Looks at one part of the map enlarged, and draws the same area again. */
@@ -351,6 +362,32 @@ export class MapReader {
     return best;
   }
 
+  /** Rivers, roads and other long lines that aren't part of a shape. */
+  async traceLines(
+    shapes: Pick<MapShape, "kind" | "outline">[],
+    names: MapName[],
+  ): Promise<Outline> {
+    const grid = this.grid(SHARP_WIDTH);
+    const patterns = this.startPatterns();
+    const pixels = pictureOf(await this.loadImage(), grid);
+    await patterns.call("look", [pixels, grid.width, grid.height], [
+      pixels.buffer,
+    ]);
+    // A later search for shapes has to start with its own look
+    this.candidates = null;
+    const places = shapes.filter((s) => s.kind !== "region");
+    const water = places.filter((s) => s.kind === "water");
+    const outlines = (list: typeof places) => list.map((s) => s.outline);
+    const done = maskOf(
+      [...outlines(places), ...nameAreas(names, 0.3)],
+      this,
+      grid,
+    );
+    const sea = maskOf(outlines(water), this, grid);
+    const found = await patterns.call("findLines", [done, sea]);
+    return this.toCandidates(found, SHARP_WIDTH, 20).flatMap((c) => c.outline);
+  }
+
   private startPatterns() {
     this.patterns ??= new WorkerClient<PatternActions>(
       new Worker(
@@ -400,9 +437,13 @@ export class MapReader {
     maskOf(outlines, this, this.grid(FIRST_WIDTH));
 
   private textMask = (names: MapName[], grid: { width: number; height: number }) =>
-    names.length ? maskOf(names.map(nameOutline), this, grid) : null;
+    names.length ? maskOf(nameAreas(names), this, grid) : null;
 
-  private toCandidates(found: FoundArea[], gridWidth: number): Candidate[] {
+  private toCandidates(
+    found: FoundArea[],
+    gridWidth: number,
+    smallest = 60,
+  ): Candidate[] {
     const cell = this.width / gridWidth;
     return found
       .map(({ kind, isSea, values, width, height, x, y }) => ({
@@ -415,7 +456,7 @@ export class MapReader {
           height,
           cell,
           origin: [x * cell, y * cell],
-          smallest: 60,
+          smallest,
         }),
       }))
       .filter(({ outline }) => outline.length);
@@ -470,6 +511,25 @@ const toMapName = ({ text, score, ...box }: ReadText): MapName => ({
   text: niceCase(text),
   isDoubtful: score < SURE || isMissingSpace(text),
 });
+
+/** Whether an area is as light as the sea, on a map where the land isn't */
+function isSameTone(mask: Mask, sea: Mask, tones: Uint8ClampedArray) {
+  const mean = (isIn: (i: number) => boolean) => {
+    let sum = 0;
+    let count = 0;
+    for (let i = 0; i < tones.length; i += 7)
+      // Dark pixels are ink
+      if (tones[i] > 110 && isIn(i)) {
+        sum += tones[i];
+        count++;
+      }
+    return sum / Math.max(1, count);
+  };
+  const water = mean((i) => !!sea[i]);
+  const other = mean((i) => !!mask[i]);
+  const rest = mean((i) => !mask[i] && !sea[i]);
+  return Math.abs(water - other) < 5 && Math.abs(water - rest) > 8;
+}
 
 /** Whether an area reaches the picture's edge and has lines along its other border */
 function isOpenSea(mask: Mask, lines: Mask, width: number) {

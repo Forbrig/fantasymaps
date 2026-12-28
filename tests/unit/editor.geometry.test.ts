@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isInside,
   labelPoint,
+  nameAreas,
   outlineArea,
   outlinePath,
   simplify,
@@ -60,5 +61,13 @@ describe("traceGrid", () => {
   it("finds nothing in an empty grid", () => {
     const values = new Array(100).fill(-1);
     expect(traceGrid({ values, width: 10, height: 10, cell: 1 })).toEqual([]);
+  });
+});
+
+describe("nameAreas", () => {
+  it("gives every name its own size, wherever it is in the list", () => {
+    const name = { id: "", text: "", x: 50, y: 50, width: 40, height: 10, angle: 0 };
+    const areas = nameAreas(Array.from({ length: 30 }, () => name));
+    expect(areas.map(outlineArea)).toEqual(Array(30).fill(400));
   });
 });

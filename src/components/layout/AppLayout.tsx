@@ -11,6 +11,7 @@ import { FilterBar } from "./FilterBar";
 import { EditMapLink } from "./EditMapLink";
 import { MapMessage } from "./MapMessage";
 import { MapsLink } from "./MapsLink";
+import { PictureButton } from "./PictureButton";
 import { ThemeButton } from "./ThemeButton";
 import styles from "./AppLayout.module.scss";
 
@@ -49,6 +50,7 @@ export function AppLayout() {
         </h1>
         <div className={styles.buttons}>
           {ownMapId && <EditMapLink id={ownMapId} />}
+          <PictureButton />
           <MapsLink />
           <ThemeButton />
         </div>

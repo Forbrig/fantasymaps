@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
-import { MAP_MAX_LNG, mapMaxLat, minimapStyle } from "@/lib/mapBounds";
+import { drawnStyle, isDrawn } from "@/lib/drawnMap";
+import { MAP_MAX_LNG, mapMaxLat, pictureStyle } from "@/lib/mapBounds";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { cssToken } from "@/lib/utils/cssToken";
 import styles from "./MinimapControl.module.scss";
@@ -39,7 +40,9 @@ export function MinimapControl({ mapRef }: MinimapControlProps) {
 
       const mini = new maplibregl.Map({
         container: miniContainerRef.current,
-        style: minimapStyle(worldMap),
+        style: isDrawn(worldMap)
+          ? drawnStyle(worldMap, true)
+          : pictureStyle(worldMap, worldMap.minimap),
         center: [0, 0],
         zoom: OVERVIEW_ZOOM,
         minZoom: OVERVIEW_ZOOM,

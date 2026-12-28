@@ -3,28 +3,39 @@
 import { useMemo, useRef, useState } from "react";
 import {
   AttributionControl,
+  Layer,
   Map as MapLibre,
   NavigationControl,
+  Source,
 } from "react-map-gl/maplibre";
 import type { MapLayerMouseEvent, MapRef } from "react-map-gl/maplibre";
 import { useFlyTo } from "@/hooks/useFlyTo";
 import { usePlaceGroups } from "@/hooks/usePlaceGroups";
 import type { Cluster } from "@/lib/clusterPlaces";
-import { FOCUS_ZOOM, mapBounds, mapStyle } from "@/lib/mapBounds";
+import { drawnStyle, isDrawn } from "@/lib/drawnMap";
+import {
+  FOCUS_ZOOM,
+  mapBounds,
+  mapCorners,
+  pictureMapStyle,
+} from "@/lib/mapBounds";
+import { asset } from "@/lib/utils/asset";
 import { isUnderPanel } from "@/lib/panelArea";
 import { regionAt } from "@/lib/regions";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { useUiStore } from "@/lib/stores/uiStore";
 import type { Place } from "@/types/place";
 import { ClusterBubble } from "./ClusterBubble";
+import { MapSymbols } from "./MapSymbols";
 import { MinimapControl } from "./controls/MinimapControl";
 import { PlaceMarker } from "./PlaceMarker";
 import { RegionsOverlay } from "./RegionsOverlay";
 import styles from "./Map.module.scss";
 
-/** Map — the map picture with its places, regions and minimap, and what clicks on it do. */
+/** Map — the map with its places, regions and minimap, and what clicks on it do. */
 export function Map() {
   const worldMap = useMapStore((s) => s.map);
+  const isPictureShown = useMapStore((s) => s.isPictureShown);
   const zoom = useMapStore((s) => s.zoom);
   const setZoom = useMapStore((s) => s.setZoom);
   const selectPlace = useMapStore((s) => s.selectPlace);
@@ -38,7 +49,11 @@ export function Map() {
   const [mapLoaded, setMapLoaded] = useState(false);
   const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null);
 
-  const style = useMemo(() => mapStyle(worldMap), [worldMap]);
+  const style = useMemo(
+    () =>
+      isDrawn(worldMap) ? drawnStyle(worldMap) : pictureMapStyle(worldMap),
+    [worldMap],
+  );
   const bounds = useMemo(() => mapBounds(worldMap), [worldMap]);
   useFlyTo(mapRef);
   const { clusters, singlePlaces, refresh } = usePlaceGroups(
@@ -46,6 +61,10 @@ export function Map() {
     containerRef,
     mapLoaded,
   );
+
+  // Pins would cover the names that are written on the picture
+  const areNamesOnPicture = isPictureShown && worldMap.hasNamesOnPicture;
+  const selected = singlePlaces.filter((place) => place.id === selectedPlaceId);
 
   const openPlace = (place: Place) => {
     selectPlace(place.id);
@@ -96,7 +115,8 @@ export function Map() {
         style={{ width: "100%", height: "100%" }}
         mapStyle={style}
         minZoom={-3}
-        maxZoom={3.5}
+        // A drawn map stays sharp, a picture gets blurry
+        maxZoom={isDrawn(worldMap) ? 4 : 3.5}
         maxBounds={bounds}
         attributionControl={false}
         onClick={handleMapClick}
@@ -121,21 +141,30 @@ export function Map() {
       >
         <AttributionControl position="bottom-left" compact />
         <NavigationControl position="bottom-right" showCompass={false} />
+        {mapLoaded && <MapSymbols worldMap={worldMap} />}
+        {mapLoaded && isPictureShown && (
+          <Source
+            type="image"
+            url={asset(worldMap.picture)}
+            coordinates={mapCorners(worldMap)}
+          >
+            <Layer type="raster" />
+          </Source>
+        )}
         <RegionsOverlay mapRef={mapRef} hoveredRegionId={hoveredRegionId} />
         <div className={styles.minimapSlot}>
           <MinimapControl mapRef={mapRef} />
         </div>
 
-        {singlePlaces.map((place) => (
+        {(areNamesOnPicture ? selected : singlePlaces).map((place) => (
           <PlaceMarker
             key={place.id}
             place={place}
             isSelected={place.id === selectedPlaceId}
-            isNameDrawn={worldMap.hasDrawnNames}
             onOpen={openPlace}
           />
         ))}
-        {clusters.map((cluster) => (
+        {(areNamesOnPicture ? [] : clusters).map((cluster) => (
           <ClusterBubble
             key={cluster.places.map((p) => p.id).join()}
             cluster={cluster}

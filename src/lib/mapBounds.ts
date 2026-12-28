@@ -39,7 +39,7 @@ export const mapBounds = (map: Size): [number, number, number, number] => [
 ];
 
 /** Corners of the picture, clockwise from the top left */
-const mapCorners = (map: Size): [LngLat, LngLat, LngLat, LngLat] => {
+export const mapCorners = (map: Size): [LngLat, LngLat, LngLat, LngLat] => {
   const lat = mapMaxLat(map);
   return [
     [-MAP_MAX_LNG, lat],
@@ -49,7 +49,7 @@ const mapCorners = (map: Size): [LngLat, LngLat, LngLat, LngLat] => {
   ];
 };
 
-const pictureStyle = (
+export const pictureStyle = (
   map: Size,
   url: string,
   paint = {},
@@ -68,15 +68,14 @@ const pictureStyle = (
   ],
 });
 
-/** What MapLibre needs to draw the map. A little more contrast keeps the ink sharp. */
-export const mapStyle = (map: WorldMap) =>
+/** What MapLibre needs to show the picture as the map. A little more contrast keeps the ink sharp. */
+export const pictureMapStyle = (map: WorldMap) =>
   pictureStyle(map, map.picture, {
     "raster-brightness-min": 0.12,
     "raster-contrast": 0.25,
     "raster-saturation": -0.15,
   });
 
-export const minimapStyle = (map: WorldMap) => pictureStyle(map, map.minimap);
 
 /** Zoom used when moving the map to a place */
 export const FOCUS_ZOOM = 2.5;

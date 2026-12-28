@@ -1,14 +1,16 @@
-import type { WorldMap } from "@/types/worldMap";
+import type { Drawing, WorldMap } from "@/types/worldMap";
+import drawing from "./westeros.drawing.json";
 
-/** The picture is our own rough drawing, not the map from the books. */
+/** Our own rough drawing, not the map from the books. */
 export const westeros: WorldMap = {
   id: "westeros",
   title: "Westeros",
   book: "A Song of Ice and Fire",
   picture: "/maps/westeros/map.jpg",
-  minimap: "/maps/westeros/minimap.jpg",
+  minimap: "/maps/westeros/card.jpg",
   width: 2800,
   height: 2000,
+  drawing: drawing as unknown as Drawing,
   places: [
     {
       id: "westeros-the-north",

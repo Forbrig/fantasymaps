@@ -50,5 +50,5 @@ export function EditorPage() {
   const props = { map, picture, reader };
   if (map.step === "names") return <NamesStep {...props} />;
   if (map.step === "shapes") return <ShapesStep {...props} />;
-  return <FinishStep map={map} picture={picture} />;
+  return <FinishStep {...props} />;
 }

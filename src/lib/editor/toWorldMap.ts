@@ -44,6 +44,9 @@ export function toWorldMap(map: EditorMap, picture: string): WorldMap {
     (name) => !used.has(name.text.toLowerCase()),
   );
 
+  const heights = names.map((name) => name.height).sort((a, b) => a - b);
+  const usual = heights[Math.floor(heights.length / 2)];
+
   const border = (outline: Outline) =>
     simplify(biggestRing(outline), 1)
       .slice(0, -1)
@@ -57,14 +60,24 @@ export function toWorldMap(map: EditorMap, picture: string): WorldMap {
     minimap: picture,
     width,
     height,
-    hasDrawnNames: !!map.names?.length,
+    drawing: {
+      shapes: map.shapes.map(({ kind, outline }) => ({ kind, outline })),
+      lines: map.lines ?? [],
+    },
+    hasNamesOnPicture: !!map.names?.length,
     places: [
       ...shapes.map(({ id: key, name, kind, outline }) =>
         place(key, name, labelPoint(outline), "region", WHAT_IT_IS[kind]),
       ),
-      // The pin goes right under the name, so it doesn't cover it
-      ...names.map(({ id: key, text, x, y, height: size }) =>
-        place(key, text, [x, Math.min(height, y + size)], "landmark", "A place on this map."),
+      // Names of areas, such as kingdoms, are written bigger. They get no pin.
+      ...names.map((name) =>
+        place(
+          name.id,
+          name.text,
+          [name.x, name.y],
+          name.height > usual * 1.25 ? "region" : "landmark",
+          "A place on this map.",
+        ),
       ),
     ],
     regions: shapes.map(({ name, outline }) => ({

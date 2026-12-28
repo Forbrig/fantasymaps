@@ -42,4 +42,5 @@ bun run build
 
 - Readers search for places themselves, so spoilers are not a concern.
 - Map uploads stay in the browser for now. Do not start on server uploads without Vitor's OK.
+- Finished maps are drawn from shapes and names (`src/lib/drawnMap.ts`). The picture is only a reference, behind a button.
 - Tracing a hand-drawn map runs in the browser. It suggests shapes, and the author approves, fixes or skips each one (#42).

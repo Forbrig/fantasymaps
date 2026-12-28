@@ -149,7 +149,11 @@ export function nameCorners(name: MapName, grow = 0): Point[] {
   ]);
 }
 
-export function nameOutline(name: MapName): Outline {
-  const corners = nameCorners(name);
+export function nameOutline(name: MapName, grow = 0): Outline {
+  const corners = nameCorners(name, grow);
   return [[[...corners, corners[0]]]];
 }
+
+/** The areas of all names. `grow` makes them bigger, in parts of the text height. */
+export const nameAreas = (names: MapName[], grow = 0): Outline[] =>
+  names.map((name) => nameOutline(name, grow));
