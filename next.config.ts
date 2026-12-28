@@ -1,16 +1,18 @@
 import type { NextConfig } from "next";
 
-// ─────────────────────────────────────────────────────────────────────
-// Phase 0: Vercel-ready config (replaces the old static-export config)
-// ─────────────────────────────────────────────────────────────────────
-// The old config used `output: "export"` for GitHub Pages. That mode
-// cannot run Server Components, Server Actions, or Route Handlers — all
-// of which are required from Phase 3 onward. The new config uses the
-// default Next.js output mode (Vercel Node.js runtime) and adds:
-//   - Strict Content Security Policy + security headers
-//   - next/image with the Supabase Storage domain allowlisted
-//   - 'unsafe-eval' only in development (Next.js HMR requires it)
-// ─────────────────────────────────────────────────────────────────────
+// The site is published on GitHub Pages, which only serves ready-made files
+// under /fantasymaps. The pipeline sets GITHUB_PAGES for that build.
+// Accounts (Phase 3) will need a real server. The settings for it, such as the
+// security headers, are used in every other build.
+const isGitHubPages = process.env.GITHUB_PAGES === "true";
+
+const gitHubPagesConfig: NextConfig = {
+  reactStrictMode: true,
+  output: "export",
+  basePath: "/fantasymaps",
+  trailingSlash: true,
+  images: { unoptimized: true },
+};
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const supabaseHost = supabaseUrl ? new URL(supabaseUrl).host : "";
@@ -56,7 +58,7 @@ const securityHeaders = [
   },
 ];
 
-const nextConfig: NextConfig = {
+const serverConfig: NextConfig = {
   reactStrictMode: true,
   images: {
     remotePatterns: supabaseHost
@@ -79,4 +81,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default isGitHubPages ? gitHubPagesConfig : serverConfig;
