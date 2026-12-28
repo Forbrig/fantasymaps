@@ -93,30 +93,22 @@ fantasymaps/
 │       └── 00001_init.sql           # Phase 0: profiles table + RLS + trigger
 ├── src/
 │   ├── app/                         # Next.js App Router
-│   │   ├── layout.tsx
-│   │   ├── page.tsx                 # Home page (map + search + selected location)
-│   │   └── editor/page.tsx          # Map editor
 │   ├── components/
-│   │   ├── Map/                     # MapLibre wrapper
+│   │   ├── Map/                     # The map, its pins, regions and minimap
 │   │   ├── Search/                  # Search bar with autocomplete
-│   │   ├── MapEditor/               # Drag-and-drop location editor
+│   │   ├── lore/                    # Place details and bookmarks
+│   │   ├── layout/                  # Screen layout, filters and theme button
+│   │   ├── ui/                      # Shared pieces, such as the panel
 │   │   └── Providers/               # react-map-gl provider
-│   ├── lib/
-│   │   ├── supabase/
-│   │   │   ├── client.ts            # Browser Supabase client
-│   │   │   └── server.ts            # Server Supabase client (Server Components, Actions)
-│   │   ├── stores/
-│   │   │   ├── mapStore.ts          # Zustand store (replaces old MapProvider context)
-│   │   │   └── uiStore.ts           # UI-only state (sidebar toggle, etc.)
+│   ├── lib/                         # Logic as plain functions
+│   │   ├── stores/                  # Shared state (Zustand)
+│   │   ├── supabase/                # Browser and server clients
 │   │   └── utils/
-│   │       └── cn.ts                # Classname helper
-│   └── types/
+│   ├── styles/tokens.css            # Colors, spacing and text styles
+│   └── types/                       # Place type and the Middle-earth places
 └── tests/
     ├── setup.ts                     # Vitest setup (jest-dom, matchMedia mock)
     └── unit/
-        └── stores/
-            ├── mapStore.test.ts     # 10 tests for the map store
-            └── uiStore.test.ts      # 2 tests for the UI store
 ```
 
 ## Deployment

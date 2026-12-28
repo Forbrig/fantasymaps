@@ -1,15 +1,3 @@
-:root {
-  /* Font variables — normally provided by next/font/google, but defined
-     here as system-font fallbacks so the app runs without network access
-     to fonts.gstatic.com. In production on Vercel, replace with
-     next/font/google for proper Geist + Bilbo Swash Caps loading. */
-  --font-geist-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  --font-geist-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
-    "Liberation Mono", monospace;
-  --font-bilbo-swash-caps: "Brush Script MT", "Lucida Handwriting", cursive;
-}
-
 html,
 body {
   max-width: 100vw;
