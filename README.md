@@ -2,7 +2,7 @@
 
 An interactive map to keep open while you read a fantasy book. When the story mentions a place you can't picture, search for it and see where it is, what it is, and what surrounds it.
 
-The first map is Middle-earth, from *The Lord of the Rings*.
+It comes with two test maps: Middle-earth from *The Lord of the Rings*, and Westeros from *A Song of Ice and Fire*.
 
 **[Open the map](https://forbrig.github.io/fantasymaps/)**
 
@@ -20,7 +20,7 @@ Fantasy books often print a map near the cover, but it is hard to follow the sto
 
 ### What is planned
 
-- **Readers:** roads, rivers and character journeys you can follow stop by stop, and maps for other series, such as *A Song of Ice and Fire*.
+- **Readers:** roads, rivers and character journeys you can follow stop by stop, and maps for more books.
 - **Authors:** upload a hand-drawn map and get a first interactive version from its drawing and labels. The author then fixes what was read wrong, such as a typo in a name or a river taken for a road.
 - **Tabletop games (D&D):** a dungeon master builds a map and shares it with the players. Fog of war hides places until the party finds them, and everyone can pin notes, such as "we met someone on this road".
 
@@ -65,13 +65,15 @@ src/
 │   ├── Map/             # The map, its pins, groups, regions and minimap
 │   ├── Search/          # Search box with suggestions
 │   ├── lore/            # Place details and bookmarks
+│   ├── maps/            # The page with all maps
 │   ├── layout/          # Screen layout, filters and theme button
 │   └── ui/              # Shared pieces, such as the panel
+├── data/maps/           # The test maps: places, regions and lore
 ├── hooks/               # What the map does: loading, camera, groups
 ├── lib/                 # Logic as plain functions
 │   └── stores/          # Shared state
 ├── styles/tokens.css    # Colors, spacing and text styles
-└── types/               # What a place is, and the Middle-earth places
+└── types/               # What a map and a place are
 tests/
 ├── unit/                # One piece of logic at a time
 └── integration/         # What a reader does, such as searching for a place

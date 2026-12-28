@@ -4,9 +4,11 @@ import { BookmarksPanel } from "@/components/lore/BookmarksPanel";
 import { LorePanel } from "@/components/lore/LorePanel";
 import { Map } from "@/components/Map";
 import { Search } from "@/components/Search";
+import { useOpenMap } from "@/hooks/useOpenMap";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { useUiStore } from "@/lib/stores/uiStore";
 import { FilterBar } from "./FilterBar";
+import { MapsLink } from "./MapsLink";
 import { ThemeButton } from "./ThemeButton";
 import styles from "./AppLayout.module.scss";
 
@@ -17,6 +19,8 @@ import styles from "./AppLayout.module.scss";
  * Phones (up to 640px): search and filters on top, panel as a bottom sheet.
  */
 export function AppLayout() {
+  useOpenMap();
+  const mapId = useMapStore((s) => s.map.id);
   const openPanel = useUiStore((s) => s.openPanel);
   const setOpenPanel = useUiStore((s) => s.setOpenPanel);
   const selectPlace = useMapStore((s) => s.selectPlace);
@@ -28,7 +32,7 @@ export function AppLayout() {
 
   return (
     <main className={styles.root}>
-      <Map />
+      <Map key={mapId} />
 
       <div className={styles.topBar}>
         <div className={styles.search}>
@@ -40,7 +44,8 @@ export function AppLayout() {
         <h1 className={styles.namePlate}>
           <span aria-hidden="true">◆</span> Fantasy Maps
         </h1>
-        <div className={styles.theme}>
+        <div className={styles.buttons}>
+          <MapsLink />
           <ThemeButton />
         </div>
       </div>

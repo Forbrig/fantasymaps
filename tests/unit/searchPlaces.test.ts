@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { searchPlaces } from "@/lib/searchPlaces";
-import { SEED_PLACES } from "@/types/place";
+import { middleEarth } from "@/data/maps/middleEarth";
 
 const search = (text: string) =>
-  searchPlaces(SEED_PLACES, text).map((p) => p.name);
+  searchPlaces(middleEarth.places, text).map((p) => p.name);
 
 describe("searchPlaces", () => {
   it("finds every place first when its name is typed", () => {
-    for (const { name } of SEED_PLACES) {
+    for (const { name } of middleEarth.places) {
       expect(search(name)[0]).toBe(name);
     }
   });

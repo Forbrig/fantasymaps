@@ -3,8 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { activeFilters } from "@/lib/placeFilters";
-import { REGIONS } from "@/lib/regions";
-import { SEED_PLACES } from "@/types/place";
+import { regionPlace } from "@/lib/regions";
 
 interface RegionsOverlayProps {
   mapRef: React.RefObject<{ getMap: () => maplibregl.Map } | null>;
@@ -20,6 +19,7 @@ export function RegionsOverlay({
   mapRef,
   hoveredRegionId,
 }: RegionsOverlayProps) {
+  const worldMap = useMapStore((s) => s.map);
   const zoom = useMapStore((s) => s.zoom);
   const selectedPlaceId = useMapStore((s) => s.selectedPlaceId);
   const showAll = useMapStore((s) =>
@@ -51,10 +51,8 @@ export function RegionsOverlay({
     const map = mapRef.current?.getMap();
     if (!map || !viewport.width) return [];
 
-    return REGIONS.flatMap((region) => {
-      const id = SEED_PLACES.find(
-        (p) => p.category === "region" && p.name === region.name,
-      )?.id;
+    return worldMap.regions.flatMap((region) => {
+      const id = regionPlace(worldMap, region.name)?.id;
       const isSelected = id === selectedPlaceId;
       if (!isSelected && id !== hoveredRegionId && !showAll) return [];
 
@@ -65,7 +63,7 @@ export function RegionsOverlay({
       return [{ name: region.name, points: points.join(" "), isSelected }];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapRef, viewport, zoom, selectedPlaceId, hoveredRegionId, showAll]);
+  }, [mapRef, worldMap, viewport, zoom, selectedPlaceId, hoveredRegionId, showAll]);
 
   if (!svgPaths.length) return null;
 

@@ -4,7 +4,6 @@ import type { MapRef } from "react-map-gl/maplibre";
 import { clusterPlaces } from "@/lib/clusterPlaces";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { visiblePlaces } from "@/lib/visiblePlaces";
-import { SEED_PLACES } from "@/types/place";
 
 /**
  * The places to draw now, one by one or in groups (issue #17).
@@ -15,6 +14,7 @@ export function usePlaceGroups(
   containerRef: RefObject<HTMLElement | null>,
   mapLoaded: boolean,
 ) {
+  const allPlaces = useMapStore((s) => s.map.places);
   const zoom = useMapStore((s) => s.zoom);
   const enabledCategories = useMapStore((s) => s.enabledCategories);
   const selectedPlaceId = useMapStore((s) => s.selectedPlaceId);
@@ -29,7 +29,7 @@ export function usePlaceGroups(
   }, [containerRef, refresh]);
 
   const groups = useMemo(() => {
-    const places = visiblePlaces(SEED_PLACES, zoom, enabledCategories);
+    const places = visiblePlaces(allPlaces, zoom, enabledCategories);
     const map = mapRef.current;
     if (!mapLoaded || !map) return { clusters: [], singlePlaces: places };
     return clusterPlaces(
@@ -41,7 +41,7 @@ export function usePlaceGroups(
     );
     // `moves` stands for the position of the map, which React can't see
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapRef, mapLoaded, zoom, enabledCategories, selectedPlaceId, moves]);
+  }, [mapRef, mapLoaded, allPlaces, zoom, enabledCategories, selectedPlaceId, moves]);
 
   return { ...groups, refresh };
 }

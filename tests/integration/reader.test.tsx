@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -8,6 +8,7 @@ import { useUiStore } from "@/lib/stores/uiStore";
 
 // The test browser can't draw a real map, so this one only holds the pins.
 const camera = vi.hoisted(() => ({ flyTo: vi.fn(), fitBounds: vi.fn() }));
+const address = vi.hoisted(() => ({ query: "" }));
 vi.mock("react-map-gl/maplibre", async () => {
   const { useImperativeHandle } = await import("react");
   type Props = { children?: ReactNode; ref?: never; onClick?: (e: unknown) => void };
@@ -33,6 +34,9 @@ vi.mock("react-map-gl/maplibre", async () => {
     NavigationControl: () => null,
   };
 });
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(address.query),
+}));
 vi.mock("@/components/Map/controls/MinimapControl", () => ({
   MinimapControl: () => null,
 }));
@@ -42,7 +46,12 @@ vi.mock("@/components/Map/RegionsOverlay", () => ({
 
 const first = { map: useMapStore.getState(), ui: useUiStore.getState() };
 
-beforeEach(async () => {
+const openApp = (query = "") => {
+  address.query = query;
+  render(<AppLayout />);
+};
+
+beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal(
     "ResizeObserver",
@@ -51,11 +60,9 @@ beforeEach(async () => {
       disconnect() {}
     },
   );
-  vi.stubGlobal("fetch", async () => ({ json: async () => ({ version: 8 }) }));
   useMapStore.setState(first.map, true);
   useUiStore.setState(first.ui, true);
   useBookmarksStore.setState({ bookmarks: [] });
-  await act(async () => void render(<AppLayout />));
 });
 
 const button = (name: string) => screen.getByRole("button", { name });
@@ -68,6 +75,7 @@ const searchFor = (text: string) => {
 
 describe("a reader", () => {
   it("searches for a place, sees its lore and the map moves there", () => {
+    openApp();
     fireEvent.keyDown(searchFor("rivend"), { key: "Enter" });
     expect(within(panel()!).getByRole("heading", { name: "Rivendell" })).toBeVisible();
     expect(camera.flyTo).toHaveBeenCalledWith(
@@ -76,11 +84,13 @@ describe("a reader", () => {
   });
 
   it("is told when nothing matches the search", () => {
+    openApp();
     searchFor("narnia");
     expect(screen.getByText("No results found")).toBeVisible();
   });
 
   it("opens a place from its pin, and closes it by pressing the map", () => {
+    openApp();
     fireEvent.click(button("Rivendell"));
     expect(button("Rivendell")).toHaveAttribute("aria-pressed", "true");
     expect(panel()).toHaveTextContent("Hidden valley of the Elves");
@@ -89,6 +99,7 @@ describe("a reader", () => {
   });
 
   it("saves a bookmark, finds it again and removes it", () => {
+    openApp();
     fireEvent.click(button("Rivendell"));
     fireEvent.click(button("Add bookmark"));
     fireEvent.click(button("Bookmarks"));
@@ -98,10 +109,19 @@ describe("a reader", () => {
   });
 
   it("filters the places on the map", () => {
+    openApp();
     fireEvent.click(button("Regions"));
     expect(button("Mordor")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Rivendell" })).toBeNull();
     fireEvent.click(button("Regions"));
     expect(button("Rivendell")).toBeVisible();
+  });
+
+  it("opens another map from its address", () => {
+    openApp("map=westeros");
+    expect(button("Winterfell")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Rivendell" })).toBeNull();
+    fireEvent.keyDown(searchFor("lannister"), { key: "Enter" });
+    expect(within(panel()!).getByRole("heading")).toHaveTextContent("Casterly Rock");
   });
 });

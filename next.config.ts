@@ -12,6 +12,7 @@ const gitHubPagesConfig: NextConfig = {
   basePath: "/fantasymaps",
   trailingSlash: true,
   images: { unoptimized: true },
+  env: { NEXT_PUBLIC_BASE_PATH: "/fantasymaps" },
 };
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";

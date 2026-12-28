@@ -5,7 +5,7 @@ import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { Divider, Panel } from "@/components/ui/Panel";
 import { useMapStore } from "@/lib/stores/mapStore";
-import { CATEGORY_LABELS, SEED_PLACES } from "@/types/place";
+import { CATEGORY_LABELS } from "@/types/place";
 import { BookmarkButton } from "./BookmarkButton";
 import styles from "./LorePanel.module.scss";
 
@@ -20,7 +20,9 @@ import styles from "./LorePanel.module.scss";
  */
 export function LorePanel({ onClose }: { onClose: () => void }) {
   const selectedPlaceId = useMapStore((s) => s.selectedPlaceId);
-  const place = SEED_PLACES.find((p) => p.id === selectedPlaceId) ?? null;
+  const place = useMapStore((s) => s.map.places).find(
+    (p) => p.id === selectedPlaceId,
+  );
 
   if (!place) return null;
 

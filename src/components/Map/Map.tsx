@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   AttributionControl,
   Map as MapLibre,
@@ -8,10 +8,9 @@ import {
 } from "react-map-gl/maplibre";
 import type { MapLayerMouseEvent, MapRef } from "react-map-gl/maplibre";
 import { useFlyTo } from "@/hooks/useFlyTo";
-import { useMapStyle } from "@/hooks/useMapStyle";
 import { usePlaceGroups } from "@/hooks/usePlaceGroups";
 import type { Cluster } from "@/lib/clusterPlaces";
-import { FOCUS_ZOOM, MAP_BOUNDS } from "@/lib/mapBounds";
+import { FOCUS_ZOOM, mapBounds, mapStyle } from "@/lib/mapBounds";
 import { isUnderPanel } from "@/lib/panelArea";
 import { regionAt } from "@/lib/regions";
 import { useMapStore } from "@/lib/stores/mapStore";
@@ -25,6 +24,7 @@ import styles from "./Map.module.scss";
 
 /** Map — the map picture with its places, regions and minimap, and what clicks on it do. */
 export function Map() {
+  const worldMap = useMapStore((s) => s.map);
   const zoom = useMapStore((s) => s.zoom);
   const setZoom = useMapStore((s) => s.setZoom);
   const selectPlace = useMapStore((s) => s.selectPlace);
@@ -38,7 +38,8 @@ export function Map() {
   const [mapLoaded, setMapLoaded] = useState(false);
   const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null);
 
-  const mapStyle = useMapStyle();
+  const style = useMemo(() => mapStyle(worldMap), [worldMap]);
+  const bounds = useMemo(() => mapBounds(worldMap), [worldMap]);
   useFlyTo(mapRef);
   const { clusters, singlePlaces, refresh } = usePlaceGroups(
     mapRef,
@@ -74,7 +75,7 @@ export function Map() {
   };
 
   const regionUnder = ({ lng, lat }: { lng: number; lat: number }) =>
-    enabledCategories.has("region") ? regionAt(lng, lat) : undefined;
+    enabledCategories.has("region") ? regionAt(worldMap, lng, lat) : undefined;
 
   // Inside a region, open it. Anywhere else, close the panel.
   const handleMapClick = (event: MapLayerMouseEvent) => {
@@ -89,60 +90,58 @@ export function Map() {
 
   return (
     <div className={styles.container} ref={containerRef}>
-      {mapStyle && (
-        <MapLibre
-          ref={mapRef}
-          initialViewState={{ longitude: 0, latitude: 0, zoom: 0 }}
-          style={{ width: "100%", height: "100%" }}
-          mapStyle={mapStyle}
-          minZoom={-3}
-          maxZoom={3.5}
-          maxBounds={MAP_BOUNDS}
-          attributionControl={false}
-          onClick={handleMapClick}
-          onMouseMove={(event) =>
-            setHoveredRegionId(regionUnder(event.lngLat)?.id ?? null)
-          }
-          onMouseOut={() => setHoveredRegionId(null)}
-          cursor={hoveredRegionId ? "pointer" : undefined}
-          dragRotate={false}
-          touchPitch={false}
-          renderWorldCopies={false}
-          onLoad={(event) => {
-            // Keep pinch to zoom, but don't let two fingers rotate the map
-            event.target.touchZoomRotate.disableRotation();
-            setZoom(event.target.getZoom());
-            setMapLoaded(true);
-          }}
-          onMove={(event) => {
-            setZoom(event.viewState.zoom);
-            refresh();
-          }}
-        >
-          <AttributionControl position="bottom-left" compact />
-          <NavigationControl position="bottom-right" showCompass={false} />
-          <RegionsOverlay mapRef={mapRef} hoveredRegionId={hoveredRegionId} />
-          <div className={styles.minimapSlot}>
-            <MinimapControl mapRef={mapRef} />
-          </div>
+      <MapLibre
+        ref={mapRef}
+        initialViewState={{ longitude: 0, latitude: 0, zoom: 0 }}
+        style={{ width: "100%", height: "100%" }}
+        mapStyle={style}
+        minZoom={-3}
+        maxZoom={3.5}
+        maxBounds={bounds}
+        attributionControl={false}
+        onClick={handleMapClick}
+        onMouseMove={(event) =>
+          setHoveredRegionId(regionUnder(event.lngLat)?.id ?? null)
+        }
+        onMouseOut={() => setHoveredRegionId(null)}
+        cursor={hoveredRegionId ? "pointer" : undefined}
+        dragRotate={false}
+        touchPitch={false}
+        renderWorldCopies={false}
+        onLoad={(event) => {
+          // Keep pinch to zoom, but don't let two fingers rotate the map
+          event.target.touchZoomRotate.disableRotation();
+          setZoom(event.target.getZoom());
+          setMapLoaded(true);
+        }}
+        onMove={(event) => {
+          setZoom(event.viewState.zoom);
+          refresh();
+        }}
+      >
+        <AttributionControl position="bottom-left" compact />
+        <NavigationControl position="bottom-right" showCompass={false} />
+        <RegionsOverlay mapRef={mapRef} hoveredRegionId={hoveredRegionId} />
+        <div className={styles.minimapSlot}>
+          <MinimapControl mapRef={mapRef} />
+        </div>
 
-          {singlePlaces.map((place) => (
-            <PlaceMarker
-              key={place.id}
-              place={place}
-              isSelected={place.id === selectedPlaceId}
-              onOpen={openPlace}
-            />
-          ))}
-          {clusters.map((cluster) => (
-            <ClusterBubble
-              key={cluster.places.map((p) => p.id).join()}
-              cluster={cluster}
-              onOpen={openCluster}
-            />
-          ))}
-        </MapLibre>
-      )}
+        {singlePlaces.map((place) => (
+          <PlaceMarker
+            key={place.id}
+            place={place}
+            isSelected={place.id === selectedPlaceId}
+            onOpen={openPlace}
+          />
+        ))}
+        {clusters.map((cluster) => (
+          <ClusterBubble
+            key={cluster.places.map((p) => p.id).join()}
+            cluster={cluster}
+            onOpen={openCluster}
+          />
+        ))}
+      </MapLibre>
     </div>
   );
 }

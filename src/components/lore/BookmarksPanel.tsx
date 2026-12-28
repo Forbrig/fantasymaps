@@ -5,7 +5,7 @@ import { FOCUS_ZOOM } from "@/lib/mapBounds";
 import { useBookmarksStore } from "@/lib/stores/bookmarksStore";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { useUiStore } from "@/lib/stores/uiStore";
-import { CATEGORY_LABELS, SEED_PLACES } from "@/types/place";
+import { CATEGORY_LABELS } from "@/types/place";
 import type { Place } from "@/types/place";
 import { CategoryIcon } from "./CategoryIcon";
 import styles from "./BookmarksPanel.module.scss";
@@ -18,7 +18,9 @@ export function BookmarksPanel({ onClose }: { onClose: () => void }) {
   const flyTo = useMapStore((s) => s.flyTo);
   const setOpenPanel = useUiStore((s) => s.setOpenPanel);
 
-  const places = SEED_PLACES.filter((p) => bookmarks.includes(p.id));
+  const places = useMapStore((s) => s.map.places).filter((p) =>
+    bookmarks.includes(p.id),
+  );
 
   const openPlace = (place: Place) => {
     selectPlace(place.id);

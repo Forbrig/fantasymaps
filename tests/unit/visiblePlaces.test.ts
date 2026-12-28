@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { visiblePlaces } from "@/lib/visiblePlaces";
-import { SEED_PLACES } from "@/types/place";
+import { middleEarth } from "@/data/maps/middleEarth";
 import type { PlaceCategory } from "@/types/place";
 
-const all = new Set(SEED_PLACES.map((p) => p.category));
+const all = new Set(middleEarth.places.map((p) => p.category));
 const names = (zoom: number, categories: Set<PlaceCategory> = all) =>
-  visiblePlaces(SEED_PLACES, zoom, categories).map((p) => p.name);
+  visiblePlaces(middleEarth.places, zoom, categories).map((p) => p.name);
 
 describe("visiblePlaces", () => {
   it("shows villages only when zoomed in", () => {

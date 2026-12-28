@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { getTheme, setTheme, subscribeToTheme } from "@/lib/theme";
-import styles from "./ThemeButton.module.scss";
+import styles from "@/components/ui/IconButton.module.scss";
 
 /** ThemeButton — switches between the light and dark themes. */
 export function ThemeButton() {

@@ -5,7 +5,7 @@ import { useMapStore } from "@/lib/stores/mapStore";
 import { useUiStore } from "@/lib/stores/uiStore";
 import { FOCUS_ZOOM } from "@/lib/mapBounds";
 import { searchPlaces } from "@/lib/searchPlaces";
-import { SEED_PLACES, type Place } from "@/types/place";
+import type { Place } from "@/types/place";
 import styles from "./Search.module.scss";
 
 const MAX_RESULTS = 8;
@@ -29,13 +29,14 @@ export function Search() {
   const inputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
 
+  const places = useMapStore((s) => s.map.places);
   const selectPlace = useMapStore((s) => s.selectPlace);
   const flyTo = useMapStore((s) => s.flyTo);
   const setOpenPanel = useUiStore((s) => s.setOpenPanel);
 
   const results = useMemo(
-    () => searchPlaces(SEED_PLACES, query).slice(0, MAX_RESULTS),
-    [query],
+    () => searchPlaces(places, query).slice(0, MAX_RESULTS),
+    [places, query],
   );
 
   function choose(place: Place) {

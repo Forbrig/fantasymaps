@@ -20,7 +20,7 @@
 
 .search,
 .namePlate,
-.theme {
+.buttons {
   pointer-events: auto;
 }
 
@@ -35,8 +35,10 @@
   pointer-events: none; // only the buttons block the map, not the space around
 }
 
-.theme {
+.buttons {
+  display: flex;
   flex-shrink: 0;
+  gap: var(--space-sm);
 }
 
 .namePlate {
@@ -67,7 +69,7 @@
   }
 }
 
-@media (max-width: 1400px) {
+@media (max-width: 1480px) {
   .namePlate {
     display: none;
   }
@@ -96,7 +98,7 @@
     margin-left: var(--space-md);
   }
 
-  .theme {
+  .buttons {
     grid-row: 1;
     grid-column: 2;
     margin-right: var(--space-md);
