@@ -8,6 +8,8 @@ import { useOpenMap } from "@/hooks/useOpenMap";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { useUiStore } from "@/lib/stores/uiStore";
 import { FilterBar } from "./FilterBar";
+import { EditMapLink } from "./EditMapLink";
+import { MapMessage } from "./MapMessage";
 import { MapsLink } from "./MapsLink";
 import { ThemeButton } from "./ThemeButton";
 import styles from "./AppLayout.module.scss";
@@ -19,7 +21,7 @@ import styles from "./AppLayout.module.scss";
  * Phones (up to 640px): search and filters on top, panel as a bottom sheet.
  */
 export function AppLayout() {
-  useOpenMap();
+  const { isLoading, ownMapId, isMissing } = useOpenMap();
   const mapId = useMapStore((s) => s.map.id);
   const openPanel = useUiStore((s) => s.openPanel);
   const setOpenPanel = useUiStore((s) => s.setOpenPanel);
@@ -32,7 +34,8 @@ export function AppLayout() {
 
   return (
     <main className={styles.root}>
-      <Map key={mapId} />
+      {!isLoading && <Map key={mapId} />}
+      <MapMessage isMissing={isMissing} />
 
       <div className={styles.topBar}>
         <div className={styles.search}>
@@ -45,6 +48,7 @@ export function AppLayout() {
           <span aria-hidden="true">◆</span> Fantasy Maps
         </h1>
         <div className={styles.buttons}>
+          {ownMapId && <EditMapLink id={ownMapId} />}
           <MapsLink />
           <ThemeButton />
         </div>

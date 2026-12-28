@@ -131,6 +131,7 @@ export function Map() {
             key={place.id}
             place={place}
             isSelected={place.id === selectedPlaceId}
+            isNameDrawn={worldMap.hasDrawnNames}
             onOpen={openPlace}
           />
         ))}

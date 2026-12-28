@@ -4,7 +4,8 @@ import styles from "./Panel.module.scss";
 interface PanelProps {
   overline: string;
   title: string;
-  onClose: () => void;
+  /** Without it there is no close button */
+  onClose?: () => void;
   children: ReactNode;
 }
 
@@ -24,7 +25,7 @@ export function Panel({ overline, title, onClose, children }: PanelProps) {
             <p className={styles.overline}>{overline}</p>
             <h2 className={styles.title}>{title}</h2>
           </div>
-          <button
+          {onClose && <button
             type="button"
             className={styles.close}
             onClick={onClose}
@@ -42,7 +43,7 @@ export function Panel({ overline, title, onClose, children }: PanelProps) {
             >
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
-          </button>
+          </button>}
         </header>
         {children}
       </div>

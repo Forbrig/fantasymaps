@@ -20,10 +20,11 @@ const supabaseHost = supabaseUrl ? new URL(supabaseUrl).host : "";
 const isDev = process.env.NODE_ENV === "development";
 
 // 'unsafe-eval' is required by Next.js dev mode (HMR + source maps).
+// 'wasm-unsafe-eval' lets the AI models of the map editor run.
 // In production, it MUST be removed — strict-eval is enough for prod builds.
 const scriptSrc = isDev
   ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-  : "script-src 'self' 'unsafe-inline'";
+  : "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'";
 
 const securityHeaders = [
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
@@ -41,14 +42,14 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "img-src 'self' data:" +
+      "img-src 'self' data: blob:" +
         (supabaseHost ? " https://" + supabaseHost : "") +
         " https://*.tile.openstreetmap.org https://*.openfreemap.org",
       scriptSrc,
       // MapLibre runs its GeoJSON/vector processing in a blob: worker.
       "worker-src 'self' blob:",
       "style-src 'self' 'unsafe-inline'",
-      "connect-src 'self'" +
+      "connect-src 'self' blob:" +
         (supabaseHost ? " https://" + supabaseHost : "") +
         " https://api.openrouter.ai https://api.stripe.com",
       "font-src 'self' data:",

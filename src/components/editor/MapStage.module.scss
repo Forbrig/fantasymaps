@@ -1,0 +1,112 @@
+.root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  background: var(--color-bg-accent-subtle);
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &[data-brush] {
+    cursor: crosshair;
+  }
+}
+
+.map {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.gliding {
+  transition: transform 0.35s ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.shade {
+  fill: var(--color-map-label);
+  fill-opacity: 0.68;
+  fill-rule: evenodd;
+}
+
+.adding,
+.removing {
+  fill: none;
+  stroke: var(--color-map-journey);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-opacity: 0.5;
+}
+
+.removing {
+  stroke: var(--color-map-pin);
+}
+
+.cursor {
+  fill: none;
+  stroke: var(--color-map-label);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.zoom {
+  position: absolute;
+  right: var(--space-2xl);
+  bottom: var(--space-2xl);
+  display: flex;
+  flex-direction: column;
+  cursor: default;
+  border: 1px solid var(--color-border-accent);
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    font: var(--text-heading);
+    color: var(--color-icon-accent);
+    cursor: pointer;
+    background: var(--color-bg-surface);
+    border: 0;
+
+    & + button {
+      border-top: 1px solid var(--color-border-default);
+    }
+
+    &:hover {
+      background: var(--color-bg-raised);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-border-accent);
+      outline-offset: -4px;
+    }
+  }
+
+  path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .zoom {
+    right: var(--space-md);
+    bottom: var(--space-md);
+  }
+
+  // The brush needs the room, and two fingers can zoom
+  .root[data-brush] .zoom {
+    display: none;
+  }
+}

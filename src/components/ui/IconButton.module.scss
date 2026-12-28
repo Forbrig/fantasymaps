@@ -20,3 +20,8 @@
     outline-offset: 2px;
   }
 }
+
+.root[aria-pressed="true"] {
+  color: var(--color-icon-on-accent);
+  background: var(--color-accent-default);
+}

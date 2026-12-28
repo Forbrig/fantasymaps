@@ -20,6 +20,8 @@ export interface WorldMap {
   /** Size of the picture in pixels */
   width: number;
   height: number;
+  /** The names are part of the picture, so the pins don't repeat them */
+  hasDrawnNames?: boolean;
   places: Place[];
   regions: RegionShape[];
 }

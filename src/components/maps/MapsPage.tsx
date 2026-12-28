@@ -1,24 +1,24 @@
-import Link from "next/link";
-import { ThemeButton } from "@/components/layout/ThemeButton";
 import { ButtonLink } from "@/components/ui/Button";
 import { BUILT_IN_MAPS } from "@/data/maps";
 import { asset } from "@/lib/utils/asset";
 import { MapCard } from "./MapCard";
+import { MapsHeader } from "./MapsHeader";
+import { MyMaps } from "./MyMaps";
 import styles from "./MapsPage.module.scss";
 
-/** MapsPage — every map you can open. */
+/** MapsPage — every map you can open, and the ones you are making. */
 export function MapsPage() {
   return (
     <main className={styles.root}>
-      <header className={styles.top}>
-        <Link href="/" className={styles.brand}>
-          <span aria-hidden="true">◆</span> Fantasy Maps
-        </Link>
-        <ThemeButton />
-      </header>
+      <MapsHeader />
       <div className={styles.heading}>
         <h1 className={styles.title}>Maps</h1>
+        <ButtonLink look="primary" href="/maps/new">
+          New map
+        </ButtonLink>
       </div>
+      <MyMaps />
+      <h2 className={styles.subtitle}>Test maps</h2>
       <ul className={styles.maps}>
         {BUILT_IN_MAPS.map(({ id, title, book, minimap }) => (
           <MapCard
@@ -29,9 +29,7 @@ export function MapsPage() {
             state="Finished"
             isFinished
           >
-            <ButtonLink look="primary" href={`/?map=${id}`}>
-              Open
-            </ButtonLink>
+            <ButtonLink href={`/?map=${id}`}>Open</ButtonLink>
           </MapCard>
         ))}
       </ul>

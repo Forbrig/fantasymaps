@@ -5,7 +5,7 @@ interface MapCardProps {
   title: string;
   book: string;
   /** Address of the picture to show on top */
-  picture: string;
+  picture?: string;
   /** For example "Finished" */
   state: string;
   isFinished?: boolean;

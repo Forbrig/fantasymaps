@@ -1,0 +1,245 @@
+// What the steps of the editor share
+
+.note {
+  color: var(--color-text-body);
+}
+
+.hint {
+  font: var(--text-caption);
+  color: var(--color-text-secondary);
+}
+
+.warning {
+  font: var(--text-caption);
+  color: var(--color-text-danger);
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  align-items: flex-start;
+  padding: var(--space-md);
+  color: var(--color-text-danger);
+  border: 1px solid currentColor;
+}
+
+.working {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+
+  progress {
+    width: 100%;
+    height: 8px;
+    accent-color: var(--color-accent-default);
+  }
+}
+
+// The buttons at the end of a panel always stay in view
+.actions {
+  position: sticky;
+  bottom: calc(-1 * var(--space-xl));
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding: var(--space-md) 0 var(--space-xl);
+  margin-bottom: calc(-1 * var(--space-xl));
+  background: var(--color-bg-surface);
+
+  > * {
+    flex: 1 1 40%;
+
+    // Less height for the buttons, so the panel shows more
+    @media (max-width: 640px) {
+      flex-basis: 28%;
+      padding-inline: var(--space-sm);
+    }
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  strong {
+    font: var(--text-label);
+    color: var(--color-text-primary);
+  }
+}
+
+.crop {
+  width: 100%;
+  height: 40px;
+  background: var(--color-bg-raised);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+
+  > span {
+    font: var(--text-label);
+    color: var(--color-text-primary);
+  }
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: var(--text-body);
+  color: var(--color-text-primary);
+  background: var(--color-bg-raised);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+
+  &:focus-visible {
+    border-color: var(--color-border-accent);
+    outline: 2px solid var(--color-border-accent);
+  }
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  border: 0;
+
+  legend {
+    margin-bottom: var(--space-xs);
+    font: var(--text-label);
+    color: var(--color-text-primary);
+  }
+
+  label,
+  button {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 4px 14px;
+    font: var(--text-label);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    background: var(--color-bg-raised);
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-full);
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  label:has(:checked),
+  button[aria-pressed="true"] {
+    color: var(--color-text-on-accent);
+    background: var(--color-accent-default);
+    border-color: var(--color-accent-default);
+  }
+
+  label:has(:focus-visible),
+  button:focus-visible {
+    outline: 2px solid var(--color-border-accent);
+    outline-offset: 2px;
+  }
+}
+
+.count {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.dot {
+  flex: 1;
+  height: 6px;
+  background: var(--color-border-default);
+
+  &[data-done] {
+    background: var(--color-accent-default);
+  }
+}
+
+.more {
+  summary {
+    padding: 10px 0;
+    font: var(--text-label);
+    color: var(--color-text-accent);
+    cursor: pointer;
+  }
+}
+
+// ─── On the map ───
+
+.name {
+  fill: none;
+  stroke: var(--color-map-journey);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.doubtfulName {
+  composes: name;
+  stroke: var(--color-map-pin);
+}
+
+.water,
+.forest,
+.mountains,
+.region {
+  fill: var(--color-map-river);
+  fill-opacity: 0.38;
+  fill-rule: evenodd;
+  stroke: var(--color-map-river);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.forest {
+  fill: var(--color-map-journey);
+  stroke: var(--color-map-journey);
+}
+
+.mountains {
+  fill: var(--color-map-road);
+  stroke: var(--color-map-road);
+}
+
+.region {
+  fill: var(--color-map-pin);
+  stroke: var(--color-map-pin);
+}
+
+.current {
+  fill: var(--color-map-viewport);
+  fill-opacity: 0.35;
+  fill-rule: evenodd;
+  stroke: var(--color-map-viewport);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.brushSize {
+  background: currentColor;
+  border-radius: var(--radius-full);
+}

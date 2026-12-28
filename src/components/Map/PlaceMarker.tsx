@@ -7,11 +7,14 @@ import styles from "./PlaceMarker.module.scss";
 interface PlaceMarkerProps {
   place: Place;
   isSelected: boolean;
+  /** The name only shows when the pin is used, because it is on the picture too */
+  isNameDrawn?: boolean;
   onOpen: (place: Place) => void;
 }
 
 /** PlaceMarker — a pin with a name. Regions are areas, so they only get the name. */
-export function PlaceMarker({ place, isSelected, onOpen }: PlaceMarkerProps) {
+export function PlaceMarker(props: PlaceMarkerProps) {
+  const { place, isSelected, isNameDrawn, onOpen } = props;
   const isRegion = place.category === "region";
 
   return (
@@ -29,6 +32,7 @@ export function PlaceMarker({ place, isSelected, onOpen }: PlaceMarkerProps) {
         type="button"
         className={isRegion ? styles.region : styles.pin}
         aria-pressed={isSelected}
+        data-name-drawn={isNameDrawn ? "" : undefined}
       >
         {isRegion ? (
           place.name

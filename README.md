@@ -16,12 +16,13 @@ Fantasy books often print a map near the cover, but it is hard to follow the sto
 - Press a city, landmark or region to read about it
 - Show only cities, landmarks, regions, mountains or rivers
 - Save bookmarks in your browser
+- Turn a drawing into a map: the names on it are read, seas, forests and mountains are found, and you approve or fix each one
 - Switch between a light and a dark theme, on desktop or phone
 
 ### What is planned
 
 - **Readers:** roads, rivers and character journeys you can follow stop by stop, and maps for more books.
-- **Authors:** upload a hand-drawn map and get a first interactive version from its drawing and labels. The author then fixes what was read wrong, such as a typo in a name or a river taken for a road.
+- **Authors:** trace roads and rivers too, write the lore of each place, and share the finished map with readers.
 - **Tabletop games (D&D):** a dungeon master builds a map and shares it with the players. Fog of war hides places until the party finds them, and everyone can pin notes, such as "we met someone on this road".
 
 Later, the same tools could be used for maps of real events, such as a university fair or a convention. The focus for now is fantasy worlds.
@@ -40,6 +41,16 @@ bun run dev
 ```
 
 Then open [http://localhost:3000](http://localhost:3000). There is nothing else to set up.
+
+## How the map editor works
+
+Everything runs in the browser, and the drawing is never uploaded. Maps are saved in that browser only.
+
+- **Names** are read by [PP-OCR](https://github.com/PaddlePaddle/PaddleOCR).
+- **Shapes** are found by their ink: small closed cells are forests, solid strokes are mountains, thin lines are water. [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) finds the open sea and traces a place when you press it.
+- It works best with ink drawings. Maps made of flat colors still need most shapes to be added by hand.
+
+The AI models are in `public/models/` (76 MB). They are downloaded the first time someone uses the editor.
 
 ## Scripts
 
@@ -60,23 +71,26 @@ Built with Next.js 15, React 19, MapLibre GL, Zustand and SCSS modules.
 
 ```
 src/
-├── app/                 # The page
+├── app/                 # The pages
 ├── components/
 │   ├── Map/             # The map, its pins, groups, regions and minimap
 │   ├── Search/          # Search box with suggestions
 │   ├── lore/            # Place details and bookmarks
-│   ├── maps/            # The page with all maps
+│   ├── editor/          # The map editor and its steps
+│   ├── maps/            # The pages to choose and start a map
 │   ├── layout/          # Screen layout, filters and theme button
 │   └── ui/              # Shared pieces, such as the panel
 ├── data/maps/           # The test maps: places, regions and lore
 ├── hooks/               # What the map does: loading, camera, groups
 ├── lib/                 # Logic as plain functions
+│   ├── editor/          # Reading, tracing and saving a drawing
 │   └── stores/          # Shared state
 ├── styles/tokens.css    # Colors, spacing and text styles
-└── types/               # What a map and a place are
+├── types/               # What a map and a place are
+└── workers/             # Slow work, away from the page
 tests/
 ├── unit/                # One piece of logic at a time
-└── integration/         # What a reader does, such as searching for a place
+└── integration/         # What a reader or an author does, from start to end
 ```
 
 ## Publishing
