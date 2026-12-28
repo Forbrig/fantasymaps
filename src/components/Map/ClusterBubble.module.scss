@@ -1,0 +1,18 @@
+.root {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 32px;
+  height: 32px;
+  background: var(--color-map-pin);
+  border: 2px solid var(--color-map-pin-border);
+  border-radius: 50%;
+  color: var(--color-map-pin-border);
+  font: var(--text-label);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 1.5px var(--black);
+  cursor: pointer;
+  z-index: 5;
+  user-select: none;
+}

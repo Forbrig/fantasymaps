@@ -31,25 +31,6 @@
   filter: invert(1);
 }
 
-.clusterBubble {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  width: 32px;
-  height: 32px;
-  background: var(--color-map-pin);
-  border: 2px solid var(--color-map-pin-border);
-  border-radius: 50%;
-  color: var(--color-map-pin-border);
-  font: var(--text-label);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 0 1.5px var(--black);
-  cursor: pointer;
-  z-index: 5;
-  user-select: none;
-}
-
 .minimapSlot {
   position: absolute;
   right: var(--space-2xl);
@@ -58,28 +39,5 @@
 
   @media (max-width: 640px) {
     display: none;
-  }
-}
-
-.regionName {
-  padding: var(--space-xs) var(--space-sm);
-  font: var(--text-subtitle);
-  letter-spacing: 0.2em;
-  color: var(--color-map-label);
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-  background: none;
-  border: none;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 4px var(--color-map-label-outline);
-
-  &:hover,
-  &[aria-pressed="true"] {
-    color: var(--color-map-pin);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-map-pin);
   }
 }
