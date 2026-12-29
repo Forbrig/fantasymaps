@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN_MAPS } from "@/data/maps";
-import { drawnStyle, isDrawn, shoreOf, symbolPoints } from "@/lib/drawnMap";
+import { drawnStyle, isDrawn, shoreOf, SYMBOLS, symbolPoints } from "@/lib/drawnMap";
 import type { Outline, Point } from "@/types/editorMap";
 import type { WorldMap } from "@/types/worldMap";
 
@@ -37,6 +37,10 @@ describe("a drawn map", () => {
   it("draws the front trees over the ones behind", () => {
     const rows = symbolPoints(map).features.map((f) => f.properties!.y);
     expect(rows).toEqual([...rows].sort((a, b) => a - b));
+  });
+
+  it("draws trees over mountains, because the last symbol ends up on top", () => {
+    expect(Object.keys(SYMBOLS)).toEqual(["peak", "tree"]);
   });
 
   it("draws no coast along the edge of the map", () => {

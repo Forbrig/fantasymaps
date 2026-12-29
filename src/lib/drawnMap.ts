@@ -34,10 +34,13 @@ export const isDrawn = (map: WorldMap): map is DrawnMap => !!map.drawing;
 
 /** Small pictures that fill forests and mountains */
 export type MapSymbol = "tree" | "peak";
-/** Their size, and how far apart they are, on a map 1400 pixels wide */
+/**
+ * Their size, and how far apart they are, on a map 1400 pixels wide. They are
+ * drawn in this order, so trees stand in front of mountains.
+ */
 export const SYMBOLS: Record<MapSymbol, { size: number; apart: number }> = {
-  tree: { size: 17, apart: 12.5 },
   peak: { size: 28, apart: 20 },
+  tree: { size: 17, apart: 12.5 },
 };
 const SYMBOL_OF: Partial<Record<ShapeKind, MapSymbol>> = {
   forest: "tree",
