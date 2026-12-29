@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import iconButton from "@/components/ui/IconButton.module.scss";
 import { useWork } from "@/hooks/useWork";
@@ -54,7 +54,9 @@ export function NamesStep({ map, picture, reader }: StepProps) {
   }, [isUnread, read]);
 
   const change = (id: string, text: string) =>
-    update({ names: names.map((n) => (n.id === id ? { ...n, text, isDoubtful: false } : n)) });
+    update({
+      names: names.map((n) => (n.id === id ? { ...n, text, isFixed: true } : n)),
+    });
   const remove = ({ id, text }: MapName) => {
     setShownId(null);
     void update(
@@ -98,12 +100,9 @@ export function NamesStep({ map, picture, reader }: StepProps) {
 
   const draft = added === "pick" ? null : added;
   const shown = draft ?? names.find((n) => n.id === shownId);
-  // A name stays in its place in the list while it is being corrected
-  const [seen] = useState(() => new Set<string>());
-  useMemo(() => names.forEach((n) => n.isDoubtful && seen.add(n.id)), [names, seen]);
-  const doubtful = names.filter((n) => seen.has(n.id));
-  const fine = names.filter((n) => !seen.has(n.id));
-  const left = names.filter((n) => n.isDoubtful).length;
+  const doubtful = names.filter((n) => n.isDoubtful);
+  const fine = names.filter((n) => !n.isDoubtful);
+  const left = doubtful.filter((n) => !n.isFixed).length;
 
   const row = (name: MapName) => (
     <li
@@ -294,7 +293,11 @@ export function NamesStep({ map, picture, reader }: StepProps) {
         children: names.map((name) => (
           <path
             key={name.id}
-            className={name.isDoubtful ? styles.doubtfulName : styles.name}
+            className={
+              name.isDoubtful && !name.isFixed
+                ? styles.doubtfulName
+                : styles.name
+            }
             d={outlinePath(nameOutline(name))}
           />
         )),

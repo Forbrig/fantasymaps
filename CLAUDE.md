@@ -35,6 +35,7 @@ bun run build
 - Next.js 15 (App Router), React 19, MapLibre GL, Zustand and SCSS modules.
 - Colors, spacing, corners and text styles come from `src/styles/tokens.css`, which matches the Figma file "Fantasy Maps - Design System". Use `--color-*`, `--space-*`, `--radius-*` and `--text-*`. Never use the palette or fixed colors in a component.
 - Every screen must work in light and dark, on desktop and on a phone.
+- Keep it simple. Prefer the plain solution over the clever one, and split a file when it does more than one thing.
 - Keep logic in `src/lib` as plain functions, and shared state in `src/lib/stores`.
 - MapLibre breaks when map bounds reach exactly 180 degrees. Use the values from `src/lib/mapBounds.ts`.
 

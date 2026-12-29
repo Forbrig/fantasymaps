@@ -26,6 +26,8 @@ export interface MapName {
   angle: number;
   /** The reader wasn't sure, so a person should check it */
   isDoubtful?: boolean;
+  /** The author has corrected it */
+  isFixed?: boolean;
 }
 
 export interface MapShape {
