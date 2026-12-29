@@ -1,5 +1,6 @@
 import type { Outline, Point } from "@/types/editorMap";
 import type { Mask } from "./findPatterns";
+import { combine } from "./combine";
 import { boxOf, outlinePath } from "./geometry";
 import { traceGrid } from "./traceGrid";
 
@@ -63,31 +64,25 @@ export function brushOutline(
   tool: "add" | "remove",
   map: Size,
 ): Outline {
-  const reach = stroke.flatMap(([x, y]): Point[] => [
-    [x - size / 2, y - size / 2],
-    [x + size / 2, y + size / 2],
-  ]);
-  // The grid covers only what changes, so small areas get fine detail
-  const box = boxOf([
-    ...(outline ?? []).flatMap(([border]) => border),
-    ...reach,
-  ]);
-  const scale = Math.min(8, 2000 / Math.max(box.width, box.height));
-  const pad = 3;
-  const width = Math.ceil(box.width * scale) + pad * 2;
-  const height = Math.ceil(box.height * scale) + pad * 2;
-  const origin: Point = [box.x - pad / scale, box.y - pad / scale];
+  const reach = boxOf(stroke);
+  // Fine enough for a round brush, also when the stroke is long
+  const scale = Math.min(
+    8,
+    60 / size,
+    2000 / (Math.max(reach.width, reach.height) + size),
+  );
+  const pad = size / 2 + 3 / scale;
+  const origin: Point = [reach.x - pad, reach.y - pad];
+  const width = Math.ceil((reach.width + pad * 2) * scale);
+  const height = Math.ceil((reach.height + pad * 2) * scale);
 
   const context = canvas(width, height);
   context.scale(scale, scale);
   context.translate(-origin[0], -origin[1]);
-  if (outline) context.fill(new Path2D(outlinePath(outline)), "evenodd");
   // Nothing outside the picture counts
   context.beginPath();
   context.rect(0, 0, map.width, map.height);
   context.clip();
-  context.globalCompositeOperation =
-    tool === "add" ? "source-over" : "destination-out";
   context.lineCap = context.lineJoin = "round";
   context.lineWidth = size;
   context.stroke(new Path2D(strokePath(stroke)));
@@ -95,12 +90,6 @@ export function brushOutline(
   const { data } = context.getImageData(0, 0, width, height);
   const values = new Float32Array(width * height);
   for (let i = 0; i < values.length; i++) values[i] = data[i * 4 + 3] - 128;
-  return traceGrid({
-    values,
-    width,
-    height,
-    cell: 1 / scale,
-    origin,
-    smallest: 30,
-  });
+  const painted = traceGrid({ values, width, height, cell: 1 / scale, origin });
+  return combine(outline ?? [], painted, tool);
 }
