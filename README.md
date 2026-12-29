@@ -49,9 +49,9 @@ Then open [http://localhost:3000](http://localhost:3000). There is nothing else 
 Everything runs in the browser, and the drawing is never uploaded. Maps are saved in that browser only.
 
 - **Names** are read by [PP-OCR](https://github.com/PaddlePaddle/PaddleOCR).
-- **Shapes** are found by their ink: small closed cells are forests, solid strokes are mountains, thin lines are water. [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) finds the open sea and traces a place when you press it.
+- **Shapes** on a painted map are found by their color: blue is water, green is forest, and soft shading is mountains. On an ink drawing they are found by their ink: small closed cells are forests, solid strokes are mountains, thin lines are water. [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) finds the open sea of a drawing and traces a place when you press it.
 - **The finished map** is drawn from those shapes and names, not from the picture, so it stays sharp when you zoom in. Anything that isn't water, a forest or mountains is left out. A button shows the original picture.
-- It works best with ink drawings. Maps made of flat colors still need most shapes to be added by hand.
+- It works best with ink drawings, and with maps that have a blue sea. On other maps most shapes still have to be added by hand.
 
 The AI models are in `public/models/` (76 MB). They are downloaded the first time someone uses the editor.
 

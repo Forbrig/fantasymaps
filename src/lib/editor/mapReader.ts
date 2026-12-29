@@ -5,7 +5,7 @@ import { type Actions, WorkerClient } from "@/workers/rpc";
 import type { ClickResult, TraceActions } from "@/workers/traceClick.worker";
 import { asset } from "@/lib/utils/asset";
 import { eraseNames } from "./eraseNames";
-import type { FoundArea, Mask } from "./findPatterns";
+import type { FoundArea, Mask } from "./maskTools";
 import {
   isInside,
   labelPoint,
@@ -292,7 +292,7 @@ export class MapReader {
     const tones = pixels.filter((_, i) => i % 4 === 1);
     const { quietPoints, lines } = await patterns.call(
       "look",
-      [pixels, grid.width, grid.height],
+      [pixels, grid.width, grid.height, this.textMask(names, grid)],
       [pixels.buffer],
     );
     const sea = await this.findSea(quietPoints, lines, tones, onStatus);
@@ -510,9 +510,10 @@ export class MapReader {
   ): Candidate[] {
     const cell = this.width / gridWidth;
     return found
-      .map(({ kind, isSea, values, width, height, x, y }) => ({
+      .map(({ kind, isSea, isExact, values, width, height, x, y }) => ({
         kind,
         isSea,
+        isRefined: isExact,
         outline: traceGrid({
           values,
           width,

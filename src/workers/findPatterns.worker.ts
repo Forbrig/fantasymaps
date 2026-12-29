@@ -1,14 +1,11 @@
-import { type Mask, PatternFinder } from "@/lib/editor/findPatterns";
+import { ShapeFinder } from "@/lib/editor/findShapes";
+import type { Mask } from "@/lib/editor/maskTools";
 import { serve } from "./rpc";
 
-let finder: PatternFinder;
+const finder = new ShapeFinder();
 
 const actions = {
-  /** Looks at a picture. Everything after this is about it, at this size. */
-  look(pixels: Uint8ClampedArray, width: number, height: number) {
-    finder = new PatternFinder(pixels, width, height);
-    return { quietPoints: finder.quietPoints(), lines: finder.lines };
-  },
+  look: (...picture: Parameters<ShapeFinder["look"]>) => finder.look(...picture),
   find: (done: Mask, sea: Mask | null) => finder.find(done, sea),
   findRest: (done: Mask, sea: Mask | null) => finder.findRest(done, sea),
 };

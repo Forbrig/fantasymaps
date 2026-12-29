@@ -1,5 +1,5 @@
 import type { Outline, Point } from "@/types/editorMap";
-import type { Mask } from "./findPatterns";
+import type { Mask } from "./maskTools";
 import { combine } from "./combine";
 import { boxOf, outlinePath } from "./geometry";
 import { traceGrid } from "./traceGrid";

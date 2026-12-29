@@ -1,4 +1,4 @@
-import type { Mask } from "./findPatterns";
+import type { Mask } from "./maskTools";
 
 /** Whether an area is as light as the sea, on a map where the land isn't */
 export function isSameTone(mask: Mask, sea: Mask, tones: Uint8ClampedArray) {
