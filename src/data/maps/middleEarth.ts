@@ -187,7 +187,7 @@ The forest is dense and dark, and travelers who enter often become lost. It was 
   },
   {
     id: "14",
-    name: "Helms Deep",
+    name: "Helm's Deep",
     lng: -12.86,
     lat: -22.89,
     category: "landmark",

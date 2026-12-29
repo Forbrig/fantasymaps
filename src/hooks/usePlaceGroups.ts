@@ -29,7 +29,12 @@ export function usePlaceGroups(
   }, [containerRef, refresh]);
 
   const groups = useMemo(() => {
-    const places = visiblePlaces(allPlaces, zoom, enabledCategories);
+    const places = visiblePlaces(
+      allPlaces,
+      zoom,
+      enabledCategories,
+      selectedPlaceId,
+    );
     const map = mapRef.current;
     if (!mapLoaded || !map) return { clusters: [], singlePlaces: places };
     return clusterPlaces(

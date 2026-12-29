@@ -14,7 +14,7 @@ const MAX_RESULTS = 8;
  * Search — autocomplete search bar with keyboard navigation.
  *
  * Features:
- *   - Filters by name and tags, with name matches first
+ *   - Filters by name, tags and lore, with name matches first
  *   - Up to 8 results shown in a dropdown
  *   - Arrow Up/Down to navigate, Enter to select, Escape to close
  *   - Selecting a result selects the place, opens the sidebar, and flies to it

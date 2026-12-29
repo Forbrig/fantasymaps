@@ -19,4 +19,10 @@ describe("visiblePlaces", () => {
     expect(regions).toContain("Mordor");
     expect(regions).not.toContain("Rivendell");
   });
+
+  it("always shows the place someone opened", () => {
+    const { id } = middleEarth.places.find((p) => p.name === "Rivendell")!;
+    const shown = visiblePlaces(middleEarth.places, 1, new Set(["river"]), id);
+    expect(shown.map((p) => p.name)).toContain("Rivendell");
+  });
 });

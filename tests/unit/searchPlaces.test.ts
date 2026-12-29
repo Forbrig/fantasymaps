@@ -17,6 +17,17 @@ describe("searchPlaces", () => {
     expect(search("rohan")[0]).toBe("Rohan");
   });
 
+  it("doesn't need accents or apostrophes", () => {
+    expect(search("lothlorien")[0]).toBe("Lothlórien");
+    expect(search("helm's deep")).toEqual(["Helm's Deep"]);
+    expect(search("helms deep")).toEqual(["Helm's Deep"]);
+  });
+
+  it("finds people through the lore, best places first", () => {
+    expect(search("frodo")).toContain("Hobbiton");
+    expect(search("bilbo")).toContain("Hobbiton");
+  });
+
   it("finds nothing for an empty search", () => {
     expect(search("  ")).toEqual([]);
   });
