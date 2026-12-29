@@ -60,3 +60,43 @@ describe("a tall picture", () => {
     expect(minimapSize({ width: 2800, height: 2000 }).width).toBe(194);
   });
 });
+
+describe("the drawing of Middle-earth", () => {
+  const map = BUILT_IN_MAPS.find(({ id }) => id === "middle-earth")!;
+  const { shapes } = map.drawing!;
+  const near = (kind: string, place: string) => {
+    const { lng, lat } = map.places.find(({ name }) => name === place)!;
+    return shapes
+      .filter((shape) => shape.kind === kind)
+      .some(({ outline }) =>
+        outline.some(([border]) =>
+          border.some(([x, y]) => {
+            const [pointLng, pointLat] = pixelToLngLat(map, x, y);
+            return Math.hypot(pointLng - lng, pointLat - lat) < 5;
+          }),
+        ),
+      );
+  };
+
+  it.each(["Erebor", "Mount Doom", "Weathertop"])("has mountains at %s", (place) => {
+    expect(near("mountains", place)).toBe(true);
+  });
+
+  it("has a forest at Lothlórien", () => {
+    expect(near("forest", "Lothlórien")).toBe(true);
+  });
+
+  it("has only water, mountains and forests, and no ink copied from the picture", () => {
+    expect([...new Set(shapes.map(({ kind }) => kind))].sort()).toEqual([
+      "forest",
+      "mountains",
+      "water",
+    ]);
+    expect(map.drawing!.lines).toEqual([]);
+  });
+
+  it("has no small empty islands, which are gaps between the waves", () => {
+    const sea = shapes.find(({ kind }) => kind === "water")!;
+    expect(sea.outline.flatMap(([, ...holes]) => holes)).toEqual([]);
+  });
+});

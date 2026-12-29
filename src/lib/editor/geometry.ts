@@ -133,7 +133,10 @@ export function outlinePath(outline: Outline): string {
 }
 
 /** Corners of the box around a name, clockwise. `grow` makes the box bigger, in text heights. */
-export function nameCorners(name: MapName, grow = 0): Point[] {
+export function nameCorners(
+  name: Pick<MapName, "x" | "y" | "width" | "height" | "angle">,
+  grow = 0,
+): Point[] {
   const cos = Math.cos(name.angle);
   const sin = Math.sin(name.angle);
   const halfWidth = (name.width + name.height * grow) / 2;
@@ -149,7 +152,10 @@ export function nameCorners(name: MapName, grow = 0): Point[] {
   ]);
 }
 
-export function nameOutline(name: MapName, grow = 0): Outline {
+export function nameOutline(
+  name: Pick<MapName, "x" | "y" | "width" | "height" | "angle">,
+  grow = 0,
+): Outline {
   const corners = nameCorners(name, grow);
   return [[[...corners, corners[0]]]];
 }

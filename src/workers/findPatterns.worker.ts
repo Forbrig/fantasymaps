@@ -10,9 +10,7 @@ const actions = {
     return { quietPoints: finder.quietPoints(), lines: finder.lines };
   },
   find: (done: Mask, sea: Mask | null) => finder.find(done, sea),
-  findRest: (done: Mask, sea: Mask | null, attempt: 2 | 3) =>
-    finder.findRest(done, sea, attempt),
-  findLines: (done: Mask, sea: Mask) => finder.findLines(done, sea),
+  findRest: (done: Mask, sea: Mask | null) => finder.findRest(done, sea),
 };
 export type PatternActions = typeof actions;
 

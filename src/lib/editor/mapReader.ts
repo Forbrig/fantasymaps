@@ -1,9 +1,10 @@
-import type { MapName, MapShape, Outline, Point, ShapeKind } from "@/types/editorMap";
+import type { MapName, Outline, Point, ShapeKind } from "@/types/editorMap";
 import type { PatternActions } from "@/workers/findPatterns.worker";
 import type { NameActions, ReadProgress } from "@/workers/readNames.worker";
 import { type Actions, WorkerClient } from "@/workers/rpc";
 import type { ClickResult, TraceActions } from "@/workers/traceClick.worker";
 import { asset } from "@/lib/utils/asset";
+import { eraseNames } from "./eraseNames";
 import type { FoundArea, Mask } from "./findPatterns";
 import {
   isInside,
@@ -32,7 +33,6 @@ interface Candidate {
   kind: ShapeKind;
   outline: Outline;
   isSea?: boolean;
-  attempt: 1 | 2 | 3;
   isRefined?: boolean;
 }
 
@@ -56,7 +56,7 @@ const MODEL_GRID = 256;
  * Reads one map picture: its names, and the shapes on it.
  *
  * Shapes come from their ink pattern first. The AI model answers clicks, finds
- * the open sea and draws lakes and odd bits again from close by. The models are
+ * the open sea and draws lakes again from close by. The models are
  * only downloaded when they are needed.
  */
 export class MapReader {
@@ -65,7 +65,9 @@ export class MapReader {
   private namer?: Promise<WorkerClient<NameActions>>;
   private image?: Promise<ImageBitmap>;
   private candidates: Candidate[] | null = null;
-  private attempt: 1 | 2 | 3 = 1;
+  private hasLookedCloser = false;
+  /** Where the names were when the map was looked over */
+  private wipedNames = "";
   private sea: Outline = [];
 
   constructor(
@@ -170,16 +172,21 @@ export class MapReader {
 
   /**
    * Finds up to five shapes that aren't on the map yet, the biggest ones first.
-   * When nothing is left it looks closer, in two other ways. An empty list means
-   * there is nothing new.
+   * When nothing is left it looks closer once. An empty list means there is
+   * nothing new.
    */
   async suggest(
     there: WhatIsThere,
     onStatus: OnStatus,
   ): Promise<Suggestion[]> {
-    if (!this.candidates) {
+    // The letters are wiped first, so look again when the author moved a name
+    const places = JSON.stringify(
+      there.names.map(({ x, y, width, height, angle }) => [x, y, width, height, angle]),
+    );
+    if (!this.candidates || this.wipedNames !== places) {
       onStatus("Looking over the whole map");
-      await this.lookOver(onStatus);
+      await this.lookOver(there.names, onStatus);
+      this.wipedNames = places;
     }
     const done = this.mask([
       ...there.shapes.map((shape) => shape.outline),
@@ -188,16 +195,13 @@ export class MapReader {
     const text = this.textMask(there.names, this.grid(FIRST_WIDTH));
     const isWanted = (candidate: Candidate) => {
       const mask = this.mask([candidate.outline]);
-      const isText = text && shareIn(mask, text) >= 0.45;
+      // Mostly letters that were left over. Real places often have a name on them too.
+      const isText = text && shareIn(mask, text) >= 0.8;
       return shareIn(mask, done) < 0.4 && !isText;
     };
     let picks = firstOf(this.candidates!, BATCH, isWanted);
-    while (!picks.length && this.attempt < 3) {
-      onStatus(
-        this.attempt === 1
-          ? "Looking closer at the empty parts"
-          : "Looking for anything else",
-      );
+    if (!picks.length && !this.hasLookedCloser) {
+      onStatus("Looking closer at the empty parts");
       picks = firstOf(await this.lookCloser(there), BATCH, isWanted);
     }
 
@@ -219,15 +223,15 @@ export class MapReader {
     return suggestions;
   }
 
-  /** Lakes, and marks without a clear pattern, need a second look */
-  private isRough = ({ kind, isSea, attempt, isRefined }: Candidate) =>
-    !isSea && !isRefined && (kind === "water" || attempt === 3);
+  /** Lakes need a second look */
+  private isRough = ({ kind, isSea, isRefined }: Candidate) =>
+    kind === "water" && !isSea && !isRefined;
 
   /** First look at the whole map */
-  private async lookOver(onStatus: OnStatus) {
+  private async lookOver(names: MapName[], onStatus: OnStatus) {
     const grid = this.grid(FIRST_WIDTH);
     const patterns = this.startPatterns();
-    const pixels = pictureOf(await this.loadImage(), grid);
+    const pixels = await this.pictureWithoutNames(names, grid);
     const tones = pixels.filter((_, i) => i % 4 === 1);
     const { quietPoints, lines } = await patterns.call(
       "look",
@@ -238,33 +242,30 @@ export class MapReader {
     onStatus("Looking over the whole map");
     const nothing = new Uint8Array(grid.width * grid.height);
     const found = await patterns.call("find", [nothing, sea]);
-    this.attempt = 1;
+    this.hasLookedCloser = false;
     this.candidates = this.toCandidates(found, FIRST_WIDTH);
     this.sea = this.candidates.filter((c) => c.isSea).flatMap((c) => c.outline);
   }
 
-  /** Each later look works in another way, and only where the map is still empty */
+  /** A sharper look, only where the map is still empty */
   private async lookCloser(there: WhatIsThere) {
     const grid = this.grid(SHARP_WIDTH);
     const patterns = this.startPatterns();
-    if (this.attempt === 1) {
-      const pixels = pictureOf(await this.loadImage(), grid);
-      await patterns.call("look", [pixels, grid.width, grid.height], [
-        pixels.buffer,
-      ]);
-    }
-    this.attempt = this.attempt === 1 ? 2 : 3;
+    const pixels = await this.pictureWithoutNames(there.names, grid);
+    await patterns.call("look", [pixels, grid.width, grid.height], [
+      pixels.buffer,
+    ]);
+    this.hasLookedCloser = true;
     const done = maskOf(
       [
         ...there.shapes.map((shape) => shape.outline),
         ...there.skipped,
-        ...(this.attempt === 3 ? nameAreas(there.names) : []),
       ],
       this,
       grid,
     );
     const sea = this.sea.length ? maskOf([this.sea], this, grid) : null;
-    const found = await patterns.call("findRest", [done, sea, this.attempt]);
+    const found = await patterns.call("findRest", [done, sea]);
     const candidates = this.toCandidates(found, SHARP_WIDTH);
     this.candidates!.push(...candidates);
     return candidates;
@@ -364,32 +365,6 @@ export class MapReader {
     return best;
   }
 
-  /** Rivers, roads and other long lines that aren't part of a shape. */
-  async traceLines(
-    shapes: Pick<MapShape, "kind" | "outline">[],
-    names: MapName[],
-  ): Promise<Outline> {
-    const grid = this.grid(SHARP_WIDTH);
-    const patterns = this.startPatterns();
-    const pixels = pictureOf(await this.loadImage(), grid);
-    await patterns.call("look", [pixels, grid.width, grid.height], [
-      pixels.buffer,
-    ]);
-    // A later search for shapes has to start with its own look
-    this.candidates = null;
-    const places = shapes.filter((s) => s.kind !== "region");
-    const water = places.filter((s) => s.kind === "water");
-    const outlines = (list: typeof places) => list.map((s) => s.outline);
-    const done = maskOf(
-      [...outlines(places), ...nameAreas(names, 0.3)],
-      this,
-      grid,
-    );
-    const sea = maskOf(outlines(water), this, grid);
-    const found = await patterns.call("findLines", [done, sea]);
-    return this.toCandidates(found, SHARP_WIDTH, 20).flatMap((c) => c.outline);
-  }
-
   private startPatterns() {
     this.patterns ??= new WorkerClient<PatternActions>(
       new Worker(
@@ -430,6 +405,22 @@ export class MapReader {
   /** A worker keeps the picture it gets, so give it its own */
   private copyImage = async () => createImageBitmap(await this.loadImage());
 
+  private async pictureWithoutNames(
+    names: MapName[],
+    grid: { width: number; height: number },
+  ) {
+    const scale = grid.width / this.width;
+    const onGrid = names.map((name) => ({
+      x: name.x * scale,
+      y: name.y * scale,
+      width: name.width * scale,
+      height: name.height * scale,
+      angle: name.angle,
+    }));
+    const pixels = pictureOf(await this.loadImage(), grid);
+    return eraseNames(pixels, grid.width, grid.height, onGrid);
+  }
+
   private grid = (width: number) => ({
     width,
     height: Math.round((this.height * width) / this.width),
@@ -444,21 +435,19 @@ export class MapReader {
   private toCandidates(
     found: FoundArea[],
     gridWidth: number,
-    smallest = 60,
   ): Candidate[] {
     const cell = this.width / gridWidth;
     return found
       .map(({ kind, isSea, values, width, height, x, y }) => ({
         kind,
         isSea,
-        attempt: this.attempt,
         outline: traceGrid({
           values,
           width,
           height,
           cell,
           origin: [x * cell, y * cell],
-          smallest,
+          smallest: 60,
         }),
       }))
       .filter(({ outline }) => outline.length);
