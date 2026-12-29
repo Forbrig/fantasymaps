@@ -56,6 +56,14 @@
   stroke: var(--color-map-pin);
 }
 
+.box {
+  fill: var(--color-map-viewport);
+  fill-opacity: 0.2;
+  stroke: var(--color-map-viewport);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
 .cursor {
   fill: none;
   stroke: var(--color-map-label);

@@ -5,16 +5,19 @@ import { Button } from "@/components/ui/Button";
 import iconButton from "@/components/ui/IconButton.module.scss";
 import { useWork } from "@/hooks/useWork";
 import {
+  type Box,
   isInside,
   nameOutline,
   outlineBox,
   outlinePath,
 } from "@/lib/editor/geometry";
 import type { MapReader } from "@/lib/editor/mapReader";
+import type { TextBox } from "@/lib/editor/textBoxes";
 import { useEditorStore } from "@/lib/stores/editorStore";
-import type { EditorMap, MapName, Point } from "@/types/editorMap";
+import type { EditorMap, MapName } from "@/types/editorMap";
 import { EditorFrame } from "./EditorFrame";
 import { EyeButton } from "./EyeButton";
+import { NameBox } from "./NameBox";
 import { PictureCrop } from "./PictureCrop";
 import { Working } from "./Working";
 import styles from "./editor.module.scss";
@@ -35,10 +38,16 @@ export function NamesStep({ map, picture, reader }: StepProps) {
   const { work, isBusy, run, cancel } = useWork();
   const [found, setFound] = useState<MapName[]>([]);
   const [shownId, setShownId] = useState<string | null>(null);
-  /** A name being added: "pick" until the author presses the map */
-  const [added, setAdded] = useState<MapName | "pick" | null>(null);
+  /** The view goes to a name when it is picked, and stays while its box changes */
+  const [focus, setFocus] = useState<Box | null>(null);
+  /** The box the author is changing, until it is read again */
+  const [moved, setMoved] = useState<{ id: string; box: TextBox } | null>(null);
+  /** A name being added: "draw" until the author drew a box around it */
+  const [added, setAdded] = useState<MapName | "draw" | null>(null);
 
-  const names = map.names ?? found;
+  const inPlace = (name: MapName) =>
+    moved?.id === name.id ? { ...name, ...moved.box } : name;
+  const names = (map.names ?? found).map(inPlace);
   const isUnread = !map.names;
 
   const read = useCallback(async () => {
@@ -53,12 +62,55 @@ export function NamesStep({ map, picture, reader }: StepProps) {
     if (isUnread) void read();
   }, [isUnread, read]);
 
+  const show = (name: MapName | null) => {
+    setShownId(name?.id ?? null);
+    setFocus(name && outlineBox(nameOutline(name)));
+    // What went wrong with another name doesn't matter anymore
+    if (work?.error) cancel();
+  };
+
+  const readBox = (box: TextBox) =>
+    run(async (onStatus) => {
+      const result = await reader.readNameIn(box, onStatus);
+      if (!result) throw new Error("No text in the box");
+      return result;
+    }, "Nothing could be read in this box. You can type the name.");
+
+  /** Reads a name again, only inside the box that the author made */
+  const readAgain = async (name: MapName, box: TextBox) => {
+    setMoved({ id: name.id, box });
+    const read = await readBox(box);
+    setMoved(null);
+    const fix = (old: MapName): MapName => ({
+      ...old,
+      x: box.x,
+      y: box.y,
+      width: box.width,
+      height: box.height,
+      // Text that runs down can turn out to run up
+      angle:
+        read && Math.cos(read.angle - box.angle) < 0
+          ? box.angle + Math.PI
+          : box.angle,
+      text: read?.text ?? old.text,
+      isFixed: old.isFixed || (!!read && !read.isDoubtful),
+    });
+    if (draft) return setAdded((now) => (now && now !== "draw" ? fix(now) : now));
+    // The list can have changed while this was read
+    const list = useEditorStore.getState().map?.names;
+    if (list?.some((n) => n.id === name.id))
+      await update(
+        { names: list.map((n) => (n.id === name.id ? fix(n) : n)) },
+        `Changed the box of ${name.text || "a name"}`,
+      );
+  };
+
   const change = (id: string, text: string) =>
     update({
       names: names.map((n) => (n.id === id ? { ...n, text, isFixed: true } : n)),
     });
   const remove = ({ id, text }: MapName) => {
-    setShownId(null);
+    show(null);
     void update(
       { names: names.filter((n) => n.id !== id) },
       `Removed ${text || "a name"}`,
@@ -73,36 +125,38 @@ export function NamesStep({ map, picture, reader }: StepProps) {
         .map((n) => ({ ...n, text: n.text.trim(), isDoubtful: false })),
     });
 
-  const addAt = async (point: Point) => {
-    const name = await run(
-      (onStatus) => reader.readNameAt(point, onStatus),
-      "This spot could not be read.",
-    );
-    // When nothing is read there, the author types it
-    const size = Math.max(map.width, map.height) / 100;
-    const [x, y] = point;
-    setAdded(
-      name ?? {
-        id: crypto.randomUUID(),
-        text: "",
-        x,
-        y,
-        width: size * 6,
-        height: size,
-        angle: 0,
-      },
-    );
+  const addIn = async ({ x, y, width, height }: Box) => {
+    const drawn = { x: x + width / 2, y: y + height / 2, width, height, angle: 0 };
+    // On a phone the box can be tiny, so move in to see it well
+    setFocus(outlineBox(nameOutline(drawn)));
+    const read = await readBox(drawn);
+    const name = read ?? { id: crypto.randomUUID(), text: "", ...drawn };
+    // They may have cancelled while it was read
+    setAdded((now) => (now === "draw" ? name : now));
   };
   const stopAdding = () => {
     cancel();
     setAdded(null);
+    setFocus(null);
   };
 
-  const draft = added === "pick" ? null : added;
+  const draft = added && added !== "draw" ? inPlace(added) : null;
   const shown = draft ?? names.find((n) => n.id === shownId);
   const doubtful = names.filter((n) => n.isDoubtful);
   const fine = names.filter((n) => !n.isDoubtful);
   const left = doubtful.filter((n) => !n.isFixed).length;
+
+  const boxHelp = work ? (
+    <Working work={work} />
+  ) : (
+    <p className={styles.hint}>
+      {shown?.text
+        ? "Not the whole name, or two in one? Fit the box around one name."
+        : "Fit the box around the name."}{" "}
+      Drag the dots to resize it, and the round arrow to turn it. It is read
+      again when you let go.
+    </p>
+  );
 
   const row = (name: MapName) => (
     <li
@@ -113,7 +167,7 @@ export function NamesStep({ map, picture, reader }: StepProps) {
       <EyeButton
         name={name.text || "this name"}
         isOn={shownId === name.id}
-        onClick={() => setShownId(shownId === name.id ? null : name.id)}
+        onClick={() => show(shownId === name.id ? null : name)}
       />
       <div className={styles.rowText}>
         <PictureCrop
@@ -128,6 +182,7 @@ export function NamesStep({ map, picture, reader }: StepProps) {
           aria-label="Name"
           onChange={(event) => void change(name.id, event.target.value)}
         />
+        {shownId === name.id && boxHelp}
       </div>
       <button
         type="button"
@@ -182,7 +237,7 @@ export function NamesStep({ map, picture, reader }: StepProps) {
           event.preventDefault();
           if (!draft.text.trim()) return;
           void update({ names: [...names, { ...draft, isDoubtful: false }] });
-          setAdded(null);
+          stopAdding();
         }}
       >
         <PictureCrop
@@ -191,28 +246,36 @@ export function NamesStep({ map, picture, reader }: StepProps) {
           height={map.height}
           name={draft}
         />
+        {boxHelp}
         <label className={styles.field}>
           <span>{draft.text ? "Is this right?" : "What is written here?"}</span>
           <input
             className={styles.input}
             value={draft.text}
-            autoFocus
+            // Without text the box may need a change first, and a phone would cover it with the keyboard
+            autoFocus={!!draft.text}
             onChange={(event) => setAdded({ ...draft, text: event.target.value })}
           />
         </label>
         <div className={styles.actions}>
           <Button onClick={stopAdding}>Cancel</Button>
-          <Button look="primary" type="submit" disabled={!draft.text.trim()}>
+          <Button look="primary" type="submit" disabled={!draft.text.trim() || isBusy}>
             Confirm
           </Button>
         </div>
       </form>
     );
-  } else if (added === "pick") {
+  } else if (added === "draw") {
     title = "Add a name";
     panel = (
       <>
-        <p className={styles.note}>Press the name on the map.</p>
+        <p className={styles.note}>
+          Draw a box around the name on the map. Only what is inside it is read.
+        </p>
+        <p className={styles.hint}>
+          Zoom in when the name is small. To move the map, hold the scroll wheel and
+          drag, or use two fingers.
+        </p>
         {work && <Working work={work} />}
         <div className={styles.actions}>
           <Button onClick={stopAdding}>Cancel</Button>
@@ -227,7 +290,7 @@ export function NamesStep({ map, picture, reader }: StepProps) {
           That is fine. You can name the shapes in the next step.
         </p>
         <div className={styles.actions}>
-          <Button onClick={() => setAdded("pick")}>Add a name by hand</Button>
+          <Button onClick={() => setAdded("draw")}>Add a name by hand</Button>
           <Button look="primary" onClick={() => void goToShapes([])}>
             Go to Shapes
           </Button>
@@ -259,8 +322,8 @@ export function NamesStep({ map, picture, reader }: StepProps) {
         <div className={styles.actions}>
           <Button
             onClick={() => {
-              setShownId(null);
-              setAdded("pick");
+              show(null);
+              setAdded("draw");
             }}
           >
             Add a missing name
@@ -281,15 +344,28 @@ export function NamesStep({ map, picture, reader }: StepProps) {
       title={title}
       panel={panel}
       stage={{
-        focus: area && outlineBox(area),
+        focus,
         spotlight: area,
         onPress: (point) => {
-          if (added === "pick" && !isBusy) return void addAt(point);
           if (added) return;
           // Pressing a name on the map shows it in the list
           const pressed = names.find((n) => isInside(point, nameOutline(n)));
-          setShownId(pressed && pressed.id !== shownId ? pressed.id : null);
+          show(pressed && pressed.id !== shownId ? pressed : null);
         },
+        onBox: added === "draw" && !isBusy ? (box) => void addIn(box) : undefined,
+        cover:
+          shown && !isUnread && !isBusy
+            ? (view) => (
+                <NameBox
+                  key={shown.id}
+                  box={shown}
+                  map={map}
+                  view={view}
+                  onChange={(box) => setMoved({ id: shown.id, box })}
+                  onDone={(box) => void readAgain(shown, box)}
+                />
+              )
+            : undefined,
         children: names.map((name) => (
           <path
             key={name.id}

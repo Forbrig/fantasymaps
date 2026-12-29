@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({
 // The AI models don't run in the test browser, so this one has its answers ready
 const reader = vi.hoisted(() => ({
   readNames: vi.fn(),
-  readNameAt: vi.fn(),
+  readNameIn: vi.fn(),
   suggest: vi.fn(),
   traceAt: vi.fn(),
   describe: vi.fn(),
@@ -62,6 +62,13 @@ const openEditor = async (changes: Partial<EditorMap> = {}) => {
 };
 const button = (label: string | RegExp) => screen.getByRole("button", { name: label });
 const press = (label: string | RegExp) => fireEvent.click(button(label));
+/** Drags something on the map sideways. In the test browser 1 pixel is 20 on the map. */
+const drag = (element: HTMLElement, by: number) => {
+  element.setPointerCapture = () => {};
+  fireEvent.pointerDown(element, { pointerId: 1, clientX: 100, clientY: 100 });
+  fireEvent.pointerMove(element, { pointerId: 1, clientX: 100 + by, clientY: 100 });
+  fireEvent.pointerUp(element, { pointerId: 1, clientX: 100 + by, clientY: 100 });
+};
 const heading = (text: string) => screen.findByRole("heading", { name: text });
 const saved = async () => (await loadMap("mine"))!;
 
@@ -126,6 +133,121 @@ describe("an author", () => {
     press("Undo");
     expect(await screen.findByDisplayValue("Bree")).toBeVisible();
     expect((await saved()).names).toHaveLength(1);
+  });
+
+  it("makes a box smaller when two names were read as one", async () => {
+    const both = { ...name("The Eyrie The Vale", true), width: 200 };
+    reader.readNameIn.mockResolvedValue({ ...name("The Eyrie"), id: "new" });
+    await openEditor({ names: [both] });
+    press("Show The Eyrie The Vale on the map");
+    drag(screen.getByTitle("Move the right edge"), -5);
+
+    expect(await screen.findByDisplayValue("The Eyrie")).toBeVisible();
+    // 5 pixels are 100 on the map, and the left edge stays where it was
+    const box = { x: 100, y: 150, width: 100, height: 20 };
+    expect(reader.readNameIn.mock.calls[0][0]).toMatchObject(box);
+    await waitFor(async () =>
+      expect((await saved()).names).toMatchObject([
+        { ...box, id: both.id, text: "The Eyrie", isFixed: true },
+      ]),
+    );
+
+    press("Undo");
+    expect(await screen.findByDisplayValue("The Eyrie The Vale")).toBeVisible();
+    expect((await saved()).names).toMatchObject([{ width: 200, x: 150 }]);
+  });
+
+  it("keeps the text when nothing can be read in the new box", async () => {
+    reader.readNameIn.mockResolvedValue(null);
+    await openEditor({ names: [name("Bree", true)] });
+    press("Show Bree on the map");
+    drag(screen.getByTitle("Move the box"), 5);
+    expect(await screen.findByText(/Nothing could be read in this box/)).toBeVisible();
+    expect(screen.getByDisplayValue("Bree")).toBeVisible();
+    expect((await saved()).names).toMatchObject([{ x: 250, text: "Bree" }]);
+  });
+
+  describe("adding a missing name", () => {
+    /** Draws a box on the map. In the test browser 1 pixel is 20 on the map. */
+    const draw = (from: number, to: number) => {
+      const stage = screen.getByTestId("map-stage");
+      stage.setPointerCapture = () => {};
+      fireEvent.pointerDown(stage, { pointerId: 1, clientX: from, clientY: from });
+      fireEvent.pointerMove(stage, { pointerId: 1, clientX: to, clientY: to });
+      fireEvent.pointerUp(stage, { pointerId: 1, clientX: to, clientY: to });
+    };
+    const start = async () => {
+      await openEditor({ names: [name("Bree", true)] });
+      press("Add a missing name");
+      expect(screen.getByText(/Draw a box around the name/)).toBeVisible();
+    };
+
+    it("reads only inside the box they drew", async () => {
+      reader.readNameIn.mockResolvedValue({ ...name("Mirkwood"), id: "new", x: 210, angle: 0.4 });
+      await start();
+      draw(5, 15);
+      await screen.findByDisplayValue("Mirkwood");
+      const [box] = reader.readNameIn.mock.lastCall!;
+      expect(box).toMatchObject({ width: 200, height: 200, angle: 0 });
+      press("Confirm");
+      // The box that the reader fitted around the text, which can be tilted
+      await waitFor(async () =>
+        expect((await saved()).names).toMatchObject([
+          { text: "Bree" },
+          { text: "Mirkwood", x: 210, angle: 0.4 },
+        ]),
+      );
+    });
+
+    it("draws in any direction but not off the map, and a press is no box", async () => {
+      reader.readNameIn.mockResolvedValue({ ...name("Mirkwood"), id: "new" });
+      await start();
+      reader.readNameIn.mockClear();
+      draw(5, 6);
+      expect(reader.readNameIn).not.toHaveBeenCalled();
+      draw(20, -500);
+      await screen.findByDisplayValue("Mirkwood");
+      const [{ x, y, width, height }] = reader.readNameIn.mock.lastCall!;
+      expect([x - width / 2, y - height / 2]).toEqual([0, 0]);
+    });
+
+    it("keeps the box when nothing was read, and reads again after turning it", async () => {
+      reader.readNameIn.mockResolvedValueOnce(null);
+      await start();
+      draw(5, 15);
+      const turn = await screen.findByTitle("Turn the box");
+      expect(screen.getByRole("alert")).toHaveTextContent("Nothing could be read");
+      expect(screen.getByLabelText("What is written here?")).toHaveValue("");
+      reader.readNameIn.mockResolvedValue({ ...name("Mirkwood"), id: "new", angle: 1.5 });
+      turn.setPointerCapture = () => {};
+      // A quarter turn around the middle, which is at 0, 0 in the test browser
+      fireEvent.pointerDown(turn, { pointerId: 1, clientX: 0, clientY: -40 });
+      fireEvent.pointerMove(turn, { pointerId: 1, clientX: 40, clientY: 0 });
+      fireEvent.pointerUp(turn, { pointerId: 1, clientX: 40, clientY: 0 });
+      await screen.findByDisplayValue("Mirkwood");
+      const [box] = reader.readNameIn.mock.lastCall!;
+      expect(box).toMatchObject({ width: 200, height: 200 });
+      expect(box.angle).toBeCloseTo(Math.PI / 2);
+      press("Confirm");
+      // Their own box stays
+      await waitFor(async () =>
+        expect((await saved()).names).toMatchObject([
+          { text: "Bree" },
+          { text: "Mirkwood", width: 200 },
+        ]),
+      );
+    });
+
+    it("adds nothing after a cancel", async () => {
+      let finish = (_: MapName) => {};
+      reader.readNameIn.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      await start();
+      draw(5, 15);
+      press("Cancel");
+      finish(name("Mirkwood"));
+      await heading("Check the names");
+      expect(screen.queryByText("What is written here?")).toBeNull();
+    });
   });
 
   it("goes back to an earlier suggestion, and forgets the answer", async () => {

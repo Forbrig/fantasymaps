@@ -1,5 +1,7 @@
 import {
   joinLines,
+  joinRows,
+  onMap,
   keepBest,
   type ReadText,
   type TextBox,
@@ -164,6 +166,51 @@ async function readBox(map: ImageBitmap, box: TextBox): Promise<ReadText> {
   return second.score > first.score ? second : first;
 }
 
+/**
+ * Reads what is inside a box that the author drew, and nothing around it. When
+ * there is one line in it, the result has the box that fits around that line.
+ */
+async function readInside(map: ImageBitmap, box: TextBox): Promise<ReadText> {
+  // Only this part of the map, laid level
+  const [width, height] = [Math.ceil(box.width), Math.ceil(box.height)];
+  const cut = canvas(width, height);
+  cut.translate(width / 2, height / 2);
+  cut.rotate(-box.angle);
+  cut.drawImage(map, -box.x, -box.y);
+  const part = await createImageBitmap(cut.canvas);
+
+  // Letters much bigger than on a map are hard to find
+  const scale = Math.min((TILE * 0.9) / width, 120 / height);
+  const [left, top] = [(TILE - width * scale) / 2, (TILE - height * scale) / 2];
+  const tile = canvas(TILE, TILE);
+  tile.fillStyle = "#999";
+  tile.fillRect(0, 0, TILE, TILE);
+  tile.imageSmoothingQuality = "high";
+  tile.drawImage(part, left, top, width * scale, height * scale);
+
+  const lines: ReadText[] = [];
+  for (const line of await findText(tile)) {
+    const read = await readBox(part, {
+      x: (line.x - left) / scale,
+      y: (line.y - top) / scale,
+      width: line.width / scale,
+      height: line.height / scale,
+      angle: line.angle,
+    });
+    if (isName(read)) lines.push(read);
+  }
+  if (lines.length === 1) {
+    const [line] = lines;
+    const { x, y } = line;
+    return {
+      ...line,
+      ...onMap({ ...line, x: x - width / 2, y: y - height / 2 }, box),
+    };
+  }
+  const rows = joinRows(lines);
+  return rows ? { ...box, ...rows } : readBox(map, box);
+}
+
 const isName = ({ text, score }: ReadText) =>
   score > 0.6 && (text.match(/\p{L}/gu)?.length ?? 0) > 2;
 
@@ -247,16 +294,10 @@ const actions = {
     await loadFinder(false);
     return readMap(map);
   },
-  /** Reads one spot again, up close. `box` is where to look. */
-  async readSpot(map: ImageBitmap, x: number, y: number, size: number) {
-    const spot = canvas(size, size);
-    spot.drawImage(map, -(x - size / 2), -(y - size / 2));
-    const names = await readMap(spot.canvas.transferToImageBitmap());
-    return names.map((name) => ({
-      ...name,
-      x: name.x + x - size / 2,
-      y: name.y + y - size / 2,
-    }));
+  /** Reads one box. Null when there is no text in it. */
+  async readInside(map: ImageBitmap, box: TextBox): Promise<ReadText | null> {
+    const name = await readInside(map, box);
+    return name.score > 0.5 && /\p{L}/u.test(name.text) ? name : null;
   },
 };
 export type NameActions = typeof actions;

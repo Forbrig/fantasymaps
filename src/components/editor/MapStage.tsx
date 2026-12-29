@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { brushOutline, strokePath } from "@/lib/editor/raster";
-import { type Box, outlinePath } from "@/lib/editor/geometry";
+import { type Box, boxOf, outlinePath } from "@/lib/editor/geometry";
 import { fitBox, type StageView, zoomAt } from "@/lib/editor/stageView";
 import type { Outline, Point } from "@/types/editorMap";
 import styles from "./MapStage.module.scss";
@@ -35,6 +35,8 @@ export interface MapStageProps {
   spotlight?: Outline | null;
   /** While there is a brush, dragging paints instead of moving the map */
   brush?: Brush | null;
+  /** While this is set, dragging draws a box instead of moving the map */
+  onBox?: (box: Box) => void;
   /** Drawn over the picture. It gets the view, to stay in the right place */
   cover?: (view: StageView) => ReactNode;
   /** A name to show at a spot of the map */
@@ -48,7 +50,8 @@ const DRAG_STARTS_AT = 6;
 /** MapStage — the picture to work on. Drag to move, scroll or pinch to zoom. */
 export function MapStage(props: MapStageProps) {
   const { picture, width, height, children, focus, spotlight, brush } = props;
-  const { cover, label, onPress } = props;
+  const { cover, label, onBox, onPress } = props;
+  const isDrawing = !!brush || !!onBox;
   const root = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<StageView>({ x: 0, y: 0, scale: 0.2 });
   const [isGliding, setIsGliding] = useState(false);
@@ -123,7 +126,7 @@ export function MapStage(props: MapStageProps) {
   ];
 
   const onPointerDown = (event: PointerEvent) => {
-    // The middle button always moves the map, also while painting
+    // The middle button always moves the map, also while drawing
     const isMiddle = event.button === 1;
     if (event.button && !isMiddle) return;
     const spot = spotOf(event);
@@ -132,8 +135,8 @@ export function MapStage(props: MapStageProps) {
     setIsGliding(false);
     const isFirst = pointers.current.size === 1;
     pressed.current = isFirst && !isMiddle ? spot : null;
-    // A second finger means zooming, not painting
-    setStroke(brush && isFirst && !isMiddle ? [toPicture(spot)] : []);
+    // A second finger means zooming, not drawing
+    setStroke(isDrawing && isFirst && !isMiddle ? [toPicture(spot)] : []);
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -168,6 +171,13 @@ export function MapStage(props: MapStageProps) {
     pointers.current.set(event.pointerId, spot);
   };
 
+  const drawnBox = (): Box => {
+    const clamp = (value: number, end: number) => Math.max(0, Math.min(end, value));
+    return boxOf(
+      [stroke[0], stroke.at(-1)!].map(([x, y]) => [clamp(x, width), clamp(y, height)]),
+    );
+  };
+
   const onPointerEnd = (event: PointerEvent) => {
     pointers.current.delete(event.pointerId);
     if (event.type === "pointercancel") pressed.current = null;
@@ -178,7 +188,12 @@ export function MapStage(props: MapStageProps) {
           height,
         }),
       );
-    else if (pressed.current && !brush) {
+    else if (onBox && stroke.length) {
+      const box = drawnBox();
+      // Smaller than this was only a press
+      if (Math.min(box.width, box.height) * view.scale >= DRAG_STARTS_AT)
+        onBox(box);
+    } else if (pressed.current && !isDrawing) {
       const [x, y] = toPicture(pressed.current);
       if (x >= 0 && y >= 0 && x <= width && y <= height) onPress?.([x, y]);
     }
@@ -191,7 +206,7 @@ export function MapStage(props: MapStageProps) {
       ref={root}
       className={styles.root}
       data-testid="map-stage"
-      data-brush={brush ? "" : undefined}
+      data-brush={isDrawing ? "" : undefined}
       onPointerDown={onPointerDown}
       // Browsers scroll with the middle button, unless they are told not to
       onMouseDown={(event) => event.button === 1 && event.preventDefault()}
@@ -221,6 +236,9 @@ export function MapStage(props: MapStageProps) {
               d={strokePath(stroke)}
               strokeWidth={brush.size / view.scale}
             />
+          )}
+          {onBox && stroke.length > 1 && (
+            <rect className={styles.box} {...drawnBox()} />
           )}
         </g>
         {brush && cursor && (

@@ -112,6 +112,7 @@ export function EditorFrame(props: EditorFrameProps) {
             cover: (view) => <MapPreview worldMap={worldMap} view={view} />,
             onPress: undefined,
             brush: undefined,
+            onBox: undefined,
           })}
         />
         {toolbar && <div className={styles.toolbar}>{toolbar}</div>}

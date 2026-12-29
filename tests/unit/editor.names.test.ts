@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { likelyName, looksCutOff, nameWarning, namesOn, niceCase } from "@/lib/editor/names";
 import {
   joinLines,
+  joinRows,
   keepBest,
   type ReadText,
   tidyText,
   tightBox,
+  onMap,
 } from "@/lib/editor/textBoxes";
 import type { MapName, Outline } from "@/types/editorMap";
 
@@ -73,9 +75,54 @@ describe("reading text", () => {
     expect(tidyText("■ The Shire -", at("TheShire", 0, 4))).toBe("The Shire");
   });
 
+  it("leaves out the circle of a city, which looks like an O", () => {
+    const tidy = (text: string) => tidyText(text, []);
+    expect(tidy("OThe Eyrie")).toBe("The Eyrie");
+    expect(tidy("O Rosby")).toBe("Rosby");
+    expect(tidy("OldtownO")).toBe("Oldtown");
+    expect(tidy("Lannisport o")).toBe("Lannisport");
+    expect(tidy("Ramsgate O")).toBe("Ramsgate");
+    // Names that really have an O there
+    for (const name of ["Oldtown", "Old Oak", "Orthanc", "OSGILIATH", "Tyrosh", "MORDO", "O"])
+      expect(tidy(name)).toBe(name);
+  });
+
   it("finds the tilt of a text", () => {
     const box = tightBox([[0, 0], [10, 10], [9, 11], [-1, 1]])!;
     expect(Math.abs(Math.tan(box.angle))).toBeCloseTo(1);
     expect(Math.max(box.width, box.height)).toBeCloseTo(Math.hypot(10, 10));
+  });
+});
+
+describe("joinRows", () => {
+  const line = (text: string, x: number, y: number) => ({
+    text, x, y, width: 100, height: 30, angle: 0, score: 0.9,
+  });
+
+  it("reads a box with several lines from top to bottom, and each line from the left", () => {
+    const rows = joinRows([line("Tirith", 50, 100), line("Old", 0, 50), line("Minas", 120, 54)]);
+    expect(rows).toEqual({ text: "Old Minas Tirith", score: 0.9 });
+  });
+
+  it("leaves a single line to the reader", () => {
+    expect(joinRows([line("The", 0, 50), line("Shire", 120, 52)])).toBeNull();
+    expect(joinRows([])).toBeNull();
+  });
+});
+
+describe("a line of text found inside a box", () => {
+  const line = { x: 30, y: -10, width: 60, height: 12, angle: 0.3 };
+
+  it("goes to the same place on the map", () => {
+    const level = { x: 500, y: 400, width: 200, height: 100, angle: 0 };
+    expect(onMap(line, level)).toEqual({ x: 530, y: 390, width: 60, height: 12, angle: 0.3 });
+  });
+
+  it("follows the tilt of the box", () => {
+    const steep = { x: 500, y: 400, width: 200, height: 100, angle: Math.PI / 2 };
+    const { x, y, angle } = onMap(line, steep);
+    expect(x).toBeCloseTo(510);
+    expect(y).toBeCloseTo(430);
+    expect(angle).toBeCloseTo(0.3 + Math.PI / 2);
   });
 });

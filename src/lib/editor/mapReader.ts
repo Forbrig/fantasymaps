@@ -16,7 +16,7 @@ import {
 import { looksCutOff, kindInName, likelyName, namesOn, niceCase } from "./names";
 import { isOpenSea, isSameTone } from "./openSea";
 import { maskOf, pictureOf, shareIn } from "./raster";
-import type { ReadText } from "./textBoxes";
+import type { ReadText, TextBox } from "./textBoxes";
 import { traceGrid } from "./traceGrid";
 
 /** A shape that the computer found, for the author to approve */
@@ -101,20 +101,19 @@ export class MapReader {
     return (await worker.call("read", [image], [image])).map(toMapName);
   }
 
-  /** Reads one spot again, up close, and returns the name nearest to it. */
-  async readNameAt(
-    [x, y]: Point,
-    onStatus: OnStatus,
-  ): Promise<MapName | null> {
-    onStatus("Reading this spot");
+  /** Reads only what is inside a box. Null when there is no text in it. */
+  async readNameIn(box: TextBox, onStatus: OnStatus): Promise<MapName | null> {
+    onStatus("Reading this box");
     const worker = await this.startNamer(onStatus);
     worker.onProgress = undefined;
     const image = await this.copyImage();
-    const size = Math.round(Math.max(this.width, this.height) / 6);
-    const found = await worker.call("readSpot", [image, x, y, size], [image]);
-    const distance = (name: ReadText) => Math.hypot(name.x - x, name.y - y);
-    const nearest = found.sort((a, b) => distance(a) - distance(b))[0];
-    return nearest && distance(nearest) < size / 3 ? toMapName(nearest) : null;
+    const { x, y, width, height, angle } = box;
+    const found = await worker.call(
+      "readInside",
+      [image, { x, y, width, height, angle }],
+      [image],
+    );
+    return found && toMapName(found);
   }
 
   private startNamer(onStatus: OnStatus) {

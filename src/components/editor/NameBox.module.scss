@@ -1,0 +1,94 @@
+.root {
+  position: absolute;
+  touch-action: none;
+  outline: 2px solid var(--color-map-viewport);
+  // The map glides to the name first
+  animation: appear 0.2s 0.3s backwards;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.all {
+  position: absolute;
+  inset: 0;
+  cursor: move;
+}
+
+// Bigger than it looks, so a finger can grab it
+.edge {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  cursor: grab;
+  transform: translate(-50%, -50%);
+
+  &::after {
+    width: 14px;
+    height: 14px;
+    content: "";
+    background: var(--color-bg-surface);
+    border: 2px solid var(--color-map-viewport);
+    border-radius: var(--radius-full);
+  }
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.left {
+  composes: edge;
+  top: 50%;
+  left: 0;
+}
+
+.right {
+  composes: edge;
+  top: 50%;
+  left: 100%;
+}
+
+.top {
+  composes: edge;
+  top: 0;
+  left: 50%;
+}
+
+.bottom {
+  composes: edge;
+  top: 100%;
+  left: 50%;
+}
+
+// Above the box, clear of the dot on the top edge
+.turn {
+  position: absolute;
+  top: -44px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-text-primary);
+  cursor: grab;
+  background: var(--color-bg-surface);
+  border: 2px solid var(--color-map-viewport);
+  border-radius: var(--radius-full);
+  transform: translate(-50%, -50%);
+
+  &:active {
+    cursor: grabbing;
+  }
+}

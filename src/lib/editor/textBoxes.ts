@@ -73,6 +73,19 @@ export function overlap(a: TextBox, b: TextBox): number {
   return shared / Math.min(a.width * a.height, b.width * b.height);
 }
 
+/** Where a part of a box is on the map. `part` is seen from the middle of the box. */
+export function onMap(part: TextBox, box: TextBox): TextBox {
+  const cos = Math.cos(box.angle);
+  const sin = Math.sin(box.angle);
+  return {
+    x: box.x + part.x * cos - part.y * sin,
+    y: box.y + part.x * sin + part.y * cos,
+    width: part.width,
+    height: part.height,
+    angle: box.angle + part.angle,
+  };
+}
+
 /** The same text is often read more than once. Keeps the best reading of each. */
 export function keepBest(texts: ReadText[]): ReadText[] {
   const worth = ({ text, score }: ReadText) => score * Math.sqrt(text.length);
@@ -117,6 +130,28 @@ export function joinLines(texts: ReadText[]): ReadText[] {
     const { text, score, x, y, width, height, angle } = name;
     return { text, score, x, y, width, height, angle };
   });
+}
+
+/**
+ * Reads the lines in one box as one name, from top to bottom. Null when there
+ * is only one line, because the reader does that better in one go.
+ */
+export function joinRows(lines: ReadText[]): { text: string; score: number } | null {
+  const rows: ReadText[][] = [];
+  for (const line of [...lines].sort((a, b) => a.y - b.y)) {
+    const row = rows.at(-1);
+    if (row && line.y - row[0].y < Math.min(line.height, row[0].height) / 2)
+      row.push(line);
+    else rows.push([line]);
+  }
+  if (rows.length < 2) return null;
+  return {
+    text: rows
+      .flatMap((row) => row.sort((a, b) => a.x - b.x))
+      .map((line) => line.text)
+      .join(" "),
+    score: Math.min(...lines.map((line) => line.score)),
+  };
 }
 
 const distanceDown = (line: TextBox, next: TextBox) =>
@@ -165,5 +200,8 @@ export function tidyText(raw: string, letters: [string, number][]): string {
   return text
     .replace(/^[^\p{L}\p{N}(]+|[^\p{L}\p{N}).!?]+$/gu, "")
     .replace(/\s+/g, " ")
-    .trim();
+    .trim()
+    // The circle of a city next to its name looks like an O
+    .replace(/^O ?(?=\p{Lu}\p{Ll})/u, "")
+    .replace(/(?<=\p{Ll})(O| [Oo])$/u, "");
 }
