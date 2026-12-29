@@ -19,6 +19,7 @@ const reader = vi.hoisted(() => ({
   readNameIn: vi.fn(),
   suggest: vi.fn(),
   traceAt: vi.fn(),
+  traceCloser: vi.fn(),
   describe: vi.fn(),
   stop: vi.fn(),
 }));
@@ -266,7 +267,7 @@ describe("an author", () => {
 
   it("keeps the kind and name of a shape when its size changes", async () => {
     const [small, large] = [square(0, 0, 10), square(0, 0, 400)];
-    reader.traceAt.mockResolvedValue([small, large]);
+    reader.traceAt.mockResolvedValue({ sizes: [small, large], best: small });
     reader.describe.mockReturnValue({ kind: "forest", name: "", outline: small });
     const shape = { id: "s", kind: "water" as const, name: "Sea", outline: square(900, 600, 50) };
     await openEditor({ step: "shapes", names: [], shapes: [shape] });
@@ -352,6 +353,72 @@ describe("an author", () => {
     reader.readNames.mockReturnValue(new Promise(() => {}));
     await openEditor({ step: "names" });
     expect(screen.getByRole("button", { name: "Preview map" })).toBeDisabled();
+  });
+
+  describe("pressing a place", () => {
+    const [small, big, closer] = [square(10, 10, 50), square(0, 0, 200), square(20, 20, 90)];
+    const pressMap = async () => {
+      reader.traceAt.mockResolvedValue({ sizes: [small, big], best: big });
+      reader.describe.mockImplementation((outline: Outline) => ({
+        kind: outline === big ? "region" : "forest", name: "", outline,
+      }));
+      await openEditor({ step: "shapes", names: [], skipped: [square(900, 600, 9)] });
+      const stage = screen.getByTestId("map-stage");
+      stage.setPointerCapture = () => {};
+      fireEvent.pointerDown(stage, { pointerId: 1, clientX: 5, clientY: 5 });
+      fireEvent.pointerUp(stage, { pointerId: 1, clientX: 5, clientY: 5 });
+      await heading("This shape");
+    };
+
+    it("starts with the best guess, and tries again from closer by", async () => {
+      await pressMap();
+      expect(button("Large")).toHaveAttribute("aria-pressed", "true");
+      reader.traceCloser.mockResolvedValue({ sizes: [closer], best: closer, looks: 1 });
+      press("Try again");
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Large" })).toBeNull());
+      expect(reader.traceCloser.mock.lastCall!.slice(1, 3)).toEqual([0, [big]]);
+      press("Add it");
+      // Nobody chose a kind, so it fits the new shape
+      await waitFor(async () =>
+        expect((await saved()).shapes).toMatchObject([{ outline: closer, kind: "forest" }]),
+      );
+    });
+
+    it("goes back when the new one is worse, and keeps what they filled in", async () => {
+      await pressMap();
+      expect(screen.queryByRole("button", { name: "Go back" })).toBeNull();
+      fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Mirkwood" } });
+      reader.traceCloser.mockResolvedValue({ sizes: [closer], best: closer, looks: 1 });
+      press("Try again");
+      fireEvent.click(await screen.findByRole("button", { name: "Go back" }));
+      expect(button("Large")).toHaveAttribute("aria-pressed", "true");
+      press("Add it");
+      await waitFor(async () =>
+        expect((await saved()).shapes).toMatchObject([{ outline: big, name: "Mirkwood" }]),
+      );
+    });
+
+    it("says when there is nothing else to try, and keeps the shape", async () => {
+      await pressMap();
+      reader.traceCloser.mockResolvedValue(null);
+      press("Try again");
+      await screen.findByText(/no other idea/);
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+      expect(button("Add it")).toBeEnabled();
+    });
+
+    it("keeps the shape when they cancel", async () => {
+      await pressMap();
+      reader.traceCloser.mockImplementation((...args) => {
+        args.at(-1)("Looking closer");
+        return new Promise(() => {});
+      });
+      press("Try again");
+      await screen.findByText("Looking closer");
+      press("Cancel");
+      expect(button("Large")).toHaveAttribute("aria-pressed", "true");
+      expect(button("Try again")).toBeEnabled();
+    });
   });
 
   it("can look at the picture once more before saving", async () => {

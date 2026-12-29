@@ -10,7 +10,7 @@ import {
   outlineBox,
   outlinePath,
 } from "@/lib/editor/geometry";
-import { BATCH, type Suggestion } from "@/lib/editor/mapReader";
+import { BATCH, type Suggestion, type Traced } from "@/lib/editor/mapReader";
 import { useEditorStore } from "@/lib/stores/editorStore";
 import {
   type EditorMap,
@@ -25,16 +25,27 @@ import type { StepProps } from "./NamesStep";
 import { Progress } from "./Progress";
 import { ShapeDetails, type ShapeDraft, ShapeForm } from "./ShapeForm";
 import { ShapeList } from "./ShapeList";
-import { SizeChoice } from "./SizeChoice";
+import { TraceChoice } from "./TraceChoice";
 import { Working } from "./Working";
 import styles from "./editor.module.scss";
+
+/** A place that the author pressed, and what came out of it */
+interface Trace {
+  point: Point;
+  sizes: Outline[];
+  /** How many closer looks there were */
+  looks: number;
+  /** Set when a closer look found nothing new */
+  isDone?: boolean;
+  /** How the shape was before the last try */
+  before: { outline: Outline; sizes: Outline[] }[];
+}
 
 /** The shape the author is looking at now */
 type Draft = ShapeDraft &
   (
     | { from: "suggestion" }
-    /** Other guesses for the spot that was pressed, from small to big */
-    | { from: "press"; guesses: Outline[] }
+    | { from: "press"; trace?: Trace }
     | { from: "map"; id: string }
   );
 
@@ -151,17 +162,55 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
       .sort((a, b) => outlineArea(a.outline) - outlineArea(b.outline));
     if (existing) return setDraft({ ...existing, from: "map" });
 
-    const guesses = await run(
+    const traced = await run(
       (onStatus) => reader.traceAt(point, names, onStatus),
       "This spot could not be traced.",
     );
-    if (!guesses?.length) return;
-    // The middle guess fits most often
-    const outline = guesses[Math.floor((guesses.length - 1) / 2)];
+    if (!traced) return;
+    const { sizes, best } = traced;
     setDraft({
-      ...reader.describe(outline, { ...map, names }),
+      ...reader.describe(best, { ...map, names }),
       from: "press",
-      guesses,
+      trace: { point, sizes, looks: 0, before: [] },
+    });
+  };
+
+  /** Traces the pressed place again, from closer by */
+  const tryAgain = async (old: ShapeDraft, trace: Trace) => {
+    const seen = [...trace.before.map(({ outline }) => outline), old.outline];
+    const traced = await run<(Traced & { looks: number }) | null>(
+      (onStatus) =>
+        reader.traceCloser(trace.point, trace.looks, seen, names, onStatus),
+      "This place could not be traced again.",
+    );
+    // Cancelled or failed, so the shape stays as it was
+    if (traced === undefined) return;
+    if (!traced)
+      return setDraft({ ...old, from: "press", trace: { ...trace, isDone: true } });
+    const { best, sizes, looks } = traced;
+    const guess = reader.describe(old.outline, { ...map, names });
+    const isUntouched = guess.kind === old.kind && guess.name === old.name;
+    setDraft({
+      ...(isUntouched
+        ? reader.describe(best, { ...map, names })
+        : { ...old, outline: best }),
+      from: "press",
+      trace: {
+        point: trace.point,
+        sizes,
+        looks,
+        before: [...trace.before, { outline: old.outline, sizes: trace.sizes }],
+      },
+    });
+  };
+  /** Back to the shape before the last try. What the author filled in stays. */
+  const undoTry = (now: ShapeDraft, trace: Trace) => {
+    const { outline, sizes } = trace.before.at(-1)!;
+    setDraft({
+      ...now,
+      outline,
+      from: "press",
+      trace: { ...trace, sizes, before: trace.before.slice(0, -1) },
     });
   };
 
@@ -174,11 +223,15 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
     setDraft(
       draft
         ? // The other sizes would throw the painting away
-          { ...draft, outline, ...(draft.from === "press" && { guesses: [] }) }
+          {
+            ...draft,
+            outline,
+            ...(draft.from === "press" &&
+              draft.trace && { trace: { ...draft.trace, sizes: [] } }),
+          }
         : {
             ...reader.describe(outline, { ...map, names }),
             from: "press",
-            guesses: [],
           },
     );
   };
@@ -211,6 +264,7 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
       </>
     );
   } else if (draft) {
+    const trace = draft.from === "press" ? draft.trace : undefined;
     const change = (changes: Partial<ShapeDraft>) =>
       setDraft({ ...draft, ...changes });
     title = draft.from === "suggestion" ? QUESTIONS[draft.kind] : "This shape";
@@ -231,6 +285,16 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
             draft.from === "map" ? shapes.filter((s) => s.id !== draft.id) : shapes
           }
         />
+        {trace && (
+          <TraceChoice
+            {...trace}
+            error={work?.error}
+            current={draft.outline}
+            onChange={(outline) => change({ outline })}
+            onTryAgain={() => void tryAgain(draft, trace)}
+            onGoBack={() => undoTry(draft, trace)}
+          />
+        )}
         <details
           key={draft.from}
           className={styles.more}
@@ -239,13 +303,6 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
           <summary>Change it</summary>
           <div className={styles.details}>
             <ShapeDetails shape={draft} onChange={change} names={names} />
-            {draft.from === "press" && draft.guesses.length > 1 && (
-              <SizeChoice
-                sizes={draft.guesses}
-                current={draft.outline}
-                onChange={(outline) => change({ outline })}
-              />
-            )}
             <Button onClick={() => setEdge(newEdge(draft.outline))}>
               Fix the edge
             </Button>
@@ -340,7 +397,6 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
     ? outlineBox(area)
     : round && { x: 0, y: 0, width: map.width, height: map.height };
   const hiddenId = draft?.from === "map" ? draft.id : null;
-
   const painted = edge?.outline;
   const mapWithPainting = useMemo(() => {
     if (!draft || !painted) return map;

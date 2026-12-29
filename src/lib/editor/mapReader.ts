@@ -52,6 +52,17 @@ const SHARP_WIDTH = 2100;
 const MODEL_SIZE = 1024;
 const MODEL_GRID = 256;
 
+/** What the model sees in a pressed place */
+export interface Traced {
+  /** From small to big */
+  sizes: Outline[];
+  /** The size it is most sure of */
+  best: Outline;
+}
+
+/** How much of the map each closer look shows. Even closer hardly ever helped. */
+const CLOSER = [1 / 4, 1 / 2];
+
 /**
  * Reads one map picture: its names, and the shapes on it.
  *
@@ -133,29 +144,76 @@ export class MapReader {
 
   // ─── Shapes ───
 
-  /** The area around a clicked point. Several guesses, the smallest one first. */
+  /** The place around a point that the author pressed. Null when nothing is found there. */
   async traceAt(
     [x, y]: Point,
     names: MapName[],
     onStatus: OnStatus,
-  ): Promise<Outline[]> {
+  ): Promise<Traced | null> {
     const tracer = await this.startTracer(onStatus);
     const scale = MODEL_SIZE / Math.max(this.width, this.height);
     const result = await tracer.call("click", ["map", x * scale, y * scale]);
-    const guesses = [1, 2, 3]
-      .map((i) => this.outlineOf(result, i))
-      .filter((outline) => outline.length)
-      .sort((a, b) => outlineArea(a) - outlineArea(b))
-      .filter(
-        (outline, i, all) =>
-          !i || outlineArea(outline) > outlineArea(all[i - 1]) * 1.15,
+    return this.toTraced((i) => this.outlineOf(result, i), result, names);
+  }
+
+  /**
+   * Traces a pressed place again, enlarged. `looks` is how many times that was
+   * done before. Null when there is nothing different from what was `seen`.
+   */
+  async traceCloser(
+    point: Point,
+    looks: number,
+    seen: Outline[],
+    names: MapName[],
+    onStatus: OnStatus,
+  ): Promise<(Traced & { looks: number }) | null> {
+    const tracer = await this.startTracer(onStatus);
+    onStatus("Looking closer at this place");
+    const old = seen.map((outline) => this.mask([outline]));
+    for (const [i, part] of CLOSER.entries()) {
+      if (i < looks) continue;
+      const side = Math.max(this.width, this.height) * part;
+      const look = await this.lookCloseUp(tracer, point, side);
+      const { result, outline } = await look(point);
+      const traced = this.toTraced(outline, result, names);
+      if (!traced) continue;
+      const mask = this.mask([traced.best]);
+      const isSame = old.some(
+        (other) => shareIn(mask, other) > 0.95 && shareIn(other, mask) > 0.95,
       );
-    // Leave out guesses that are only the text written on the place
+      if (!isSame) return { ...traced, looks: i + 1 };
+    }
+    return null;
+  }
+
+  /** The guesses that make sense, and the one that the model is most sure of */
+  private toTraced(
+    outlineOf: (guess: number) => Outline,
+    { scores }: ClickResult,
+    names: MapName[],
+  ): Traced | null {
     const text = this.textMask(names, this.grid(FIRST_WIDTH));
-    const places = guesses.filter(
-      (outline) => !text || shareIn(this.mask([outline]), text) < 0.3,
+    const all = [1, 2, 3]
+      .map((i) => ({ outline: outlineOf(i), score: scores[i] }))
+      .filter(({ outline }) => outline.length);
+    // Leave out guesses that are only the text written on the place
+    const places = all.filter(
+      ({ outline }) => !text || shareIn(this.mask([outline]), text) < 0.3,
     );
-    return places.length ? places : guesses;
+    const guesses = places.length ? places : all;
+    if (!guesses.length) return null;
+    const { outline: best } = guesses.reduce((a, b) => (b.score > a.score ? b : a));
+    const sizes = guesses
+      .map(({ outline }) => outline)
+      .sort((a, b) => outlineArea(a) - outlineArea(b))
+      // Hardly bigger than the one before isn't another choice
+      .filter(
+        (outline, i, sorted) =>
+          outline === best ||
+          !i ||
+          outlineArea(outline) > outlineArea(sorted[i - 1]) * 1.15,
+      );
+    return { sizes, best };
   }
 
   /** The kind and name to fill in for an area the author clicked. */
@@ -321,39 +379,22 @@ export class MapReader {
     const tracer = await this.startTracer(onStatus);
     const box = outlineBox(outline);
     const side = Math.max(box.width, box.height) * 1.7;
-    const [middleX, middleY] = [box.x + box.width / 2, box.y + box.height / 2];
-    const origin: Point = [middleX - side / 2, middleY - side / 2];
-    const pixels = pictureOf(
-      await this.loadImage(),
-      { width: MODEL_SIZE, height: MODEL_SIZE },
-      { x: origin[0], y: origin[1], width: side, height: side },
-    );
-    await tracer.call("look", ["closeUp", pixels], [pixels.buffer]);
+    const middle: Point = [box.x + box.width / 2, box.y + box.height / 2];
+    const look = await this.lookCloseUp(tracer, middle, side);
 
     const old = this.mask([outline]);
     const points: Point[] = [
       labelPoint(outline),
-      [middleX, middleY],
+      middle,
       [box.x + box.width * 0.3, box.y + box.height * 0.3],
     ];
     let best: Outline | null = null;
     let bestScore = 0.85;
-    for (const [x, y] of points) {
-      const scale = MODEL_SIZE / side;
-      const result = await tracer.call("click", [
-        "closeUp",
-        (x - origin[0]) * scale,
-        (y - origin[1]) * scale,
-      ]);
+    for (const point of points) {
+      const { result, outline: outlineOf } = await look(point);
       result.scores.forEach((score, i) => {
         if (score <= bestScore) return;
-        const guess = traceGrid({
-          values: guessValues(result, i),
-          width: MODEL_GRID,
-          height: MODEL_GRID,
-          cell: side / MODEL_GRID,
-          origin,
-        });
+        const guess = outlineOf(i);
         if (!guess.length) return;
         // It has to be the same place: it covers the old area, and isn't much bigger
         const mask = this.mask([guess]);
@@ -362,6 +403,38 @@ export class MapReader {
       });
     }
     return best;
+  }
+
+  /** Shows the model an enlarged square of the map. The result traces points on it. */
+  private async lookCloseUp(
+    tracer: WorkerClient<TraceActions>,
+    [middleX, middleY]: Point,
+    side: number,
+  ) {
+    const origin: Point = [middleX - side / 2, middleY - side / 2];
+    const pixels = pictureOf(
+      await this.loadImage(),
+      { width: MODEL_SIZE, height: MODEL_SIZE },
+      { x: origin[0], y: origin[1], width: side, height: side },
+    );
+    await tracer.call("look", ["closeUp", pixels], [pixels.buffer]);
+    return async ([x, y]: Point) => {
+      const scale = MODEL_SIZE / side;
+      const result = await tracer.call("click", [
+        "closeUp",
+        (x - origin[0]) * scale,
+        (y - origin[1]) * scale,
+      ]);
+      const outline = (guess: number) =>
+        traceGrid({
+          values: guessValues(result, guess),
+          width: MODEL_GRID,
+          height: MODEL_GRID,
+          cell: side / MODEL_GRID,
+          origin,
+        });
+      return { result, outline };
+    };
   }
 
   private startPatterns() {
