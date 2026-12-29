@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "score": "vitest run --config tests/score/vitest.config.ts",
+    "score:save": "SAVE_SCORE=1 vitest run --config tests/score/vitest.config.ts"
   },
   "dependencies": {
     "@fontsource/alegreya": "^6.0.1",

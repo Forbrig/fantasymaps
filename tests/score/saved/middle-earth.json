@@ -1,0 +1,25 @@
+{
+  "total": 83,
+  "parts": {
+    "water": {
+      "found": 98,
+      "right": 100,
+      "score": 99
+    },
+    "islands": {
+      "found": 0,
+      "right": 0,
+      "score": 0
+    },
+    "mountains": {
+      "found": 92,
+      "right": 100,
+      "score": 96
+    },
+    "forest": {
+      "found": 97,
+      "right": 95,
+      "score": 96
+    }
+  }
+}

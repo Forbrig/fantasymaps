@@ -65,6 +65,7 @@ The AI models are in `public/models/` (76 MB). They are downloaded the first tim
 | `bun run lint` | Check the code style |
 | `bun run typecheck` | Check the types |
 | `bun run test:unit` | Run all tests once |
+| `bun run score` | Trace the test maps and give them a score from 0 to 100 |
 | `bun run test:watch` | Run the tests again as you edit |
 | `bun run test:coverage` | Show how much of the code the tests cover |
 
