@@ -53,6 +53,8 @@ Everything runs in the browser, and the drawing is never uploaded. Maps are save
 - **The finished map** is drawn from those shapes and names, not from the picture, so it stays sharp when you zoom in. Anything that isn't water, a forest or mountains is left out. A button shows the original picture.
 - It works best with ink drawings, and with maps that have a blue sea. On other maps most shapes still have to be added by hand.
 
+[How maps are made](docs/how-maps-are-made.md) explains each step, the known mistakes and how to check a change.
+
 The AI models are in `public/models/` (76 MB). They are downloaded the first time someone uses the editor.
 
 ## Scripts
@@ -96,6 +98,7 @@ src/
 tests/
 ├── unit/                # One piece of logic at a time
 └── integration/         # What a reader or an author does, from start to end
+docs/                    # How maps are made
 ```
 
 ## Publishing
