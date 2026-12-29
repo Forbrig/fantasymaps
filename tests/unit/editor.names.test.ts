@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMissingSpace, likelyName, nameWarning, namesOn, niceCase } from "@/lib/editor/names";
+import { likelyName, looksCutOff, nameWarning, namesOn, niceCase } from "@/lib/editor/names";
 import {
   joinLines,
   keepBest,
@@ -33,9 +33,10 @@ describe("names of shapes", () => {
     expect(nameWarning("Anything", [], [])).toBeNull();
   });
 
-  it("spots words that were read as one", () => {
-    expect(isMissingSpace("THEVALE")).toBe(true);
-    expect(isMissingSpace("The Vale")).toBe(false);
+  it("spots words that were read as one, and halves of a word", () => {
+    expect(looksCutOff("THEVALE")).toBe(true);
+    expect(looksCutOff("rest")).toBe(true);
+    expect(looksCutOff("The Vale")).toBe(false);
   });
 
   it("writes names in capitals the normal way", () => {

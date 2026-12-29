@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import iconButton from "@/components/ui/IconButton.module.scss";
 import { useWork } from "@/hooks/useWork";
@@ -54,10 +54,13 @@ export function NamesStep({ map, picture, reader }: StepProps) {
   }, [isUnread, read]);
 
   const change = (id: string, text: string) =>
-    update({ names: names.map((n) => (n.id === id ? { ...n, text } : n)) });
-  const remove = (id: string) => {
+    update({ names: names.map((n) => (n.id === id ? { ...n, text, isDoubtful: false } : n)) });
+  const remove = ({ id, text }: MapName) => {
     setShownId(null);
-    void update({ names: names.filter((n) => n.id !== id) });
+    void update(
+      { names: names.filter((n) => n.id !== id) },
+      `Removed ${text || "a name"}`,
+    );
   };
 
   const goToShapes = (list: MapName[]) =>
@@ -95,8 +98,12 @@ export function NamesStep({ map, picture, reader }: StepProps) {
 
   const draft = added === "pick" ? null : added;
   const shown = draft ?? names.find((n) => n.id === shownId);
-  const doubtful = names.filter((n) => n.isDoubtful);
-  const fine = names.filter((n) => !n.isDoubtful);
+  // A name stays in its place in the list while it is being corrected
+  const [seen] = useState(() => new Set<string>());
+  useMemo(() => names.forEach((n) => n.isDoubtful && seen.add(n.id)), [names, seen]);
+  const doubtful = names.filter((n) => seen.has(n.id));
+  const fine = names.filter((n) => !seen.has(n.id));
+  const left = names.filter((n) => n.isDoubtful).length;
 
   const row = (name: MapName) => (
     <li
@@ -128,7 +135,7 @@ export function NamesStep({ map, picture, reader }: StepProps) {
         className={iconButton.root}
         aria-label={`Remove ${name.text}`}
         title="Not a name"
-        onClick={() => remove(name.id)}
+        onClick={() => remove(name)}
       >
         <svg
           width="18"
@@ -232,9 +239,9 @@ export function NamesStep({ map, picture, reader }: StepProps) {
     panel = (
       <>
         <p className={styles.note}>
-          {doubtful.length
-            ? `${doubtful.length} of ${names.length} names may be wrong. Compare them with the map.`
-            : `All ${names.length} names look right.`}
+          {left
+            ? `${left} of ${names.length} names were hard to read. Compare them with the map.`
+            : `${names.length} names. Press one on the map to check it.`}
         </p>
         {doubtful.length > 0 && (
           <ul className={styles.list}>{doubtful.map(row)}</ul>
@@ -245,7 +252,7 @@ export function NamesStep({ map, picture, reader }: StepProps) {
             open={fine.some((n) => n.id === shownId) || undefined}
           >
             <summary>
-              {fine.length} {fine.length === 1 ? "name looks" : "names look"} right
+              {fine.length} {fine.length === 1 ? "name was" : "names were"} easy to read
             </summary>
             <ul className={styles.list}>{fine.map(row)}</ul>
           </details>

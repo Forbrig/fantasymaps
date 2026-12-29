@@ -171,6 +171,15 @@
   }
 }
 
+.progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  font: var(--text-label);
+  color: var(--color-text-primary);
+}
+
 .count {
   display: flex;
   gap: var(--space-xs);

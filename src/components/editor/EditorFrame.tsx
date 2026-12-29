@@ -41,6 +41,8 @@ export function EditorFrame(props: EditorFrameProps) {
   const { map, picture, title, panel, toolbar, stage, preview } = props;
   const saved = useEditorStore((s) => s.saved);
   const update = useEditorStore((s) => s.update);
+  const lastStep = useEditorStore((s) => s.lastStep);
+  const undo = useEditorStore((s) => s.undo);
   const step = EDITOR_STEPS.indexOf(map.step);
 
   return (
@@ -99,6 +101,12 @@ export function EditorFrame(props: EditorFrameProps) {
           />
         )}
         {toolbar && <div className={styles.toolbar}>{toolbar}</div>}
+        {lastStep && !toolbar && (
+          <div className={styles.toolbar} role="status">
+            <span>{lastStep.text}</span>
+            <Button onClick={() => void undo()}>Undo</Button>
+          </div>
+        )}
       </div>
 
       <div className={styles.panel}>

@@ -50,6 +50,14 @@ const toShape = ({ kind, name, outline }: ShapeDraft): MapShape => ({
   outline,
 });
 
+/** How everything was before the author answered a suggestion */
+interface Past {
+  draft: Draft;
+  waiting: Suggestion[];
+  shapes: MapShape[];
+  skipped: Outline[];
+}
+
 const isStarted = (map: EditorMap) => map.shapes.length + map.skipped.length > 0;
 
 /** ShapesStep — suggests shapes a few at a time. The author approves, fixes or skips each one. */
@@ -57,6 +65,8 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
   const update = useEditorStore((s) => s.update);
   const { work, isBusy, run, cancel } = useWork();
   const [draft, setDraft] = useState<Draft | null>(null);
+  /** Earlier suggestions of this round, to go back to */
+  const [past, setPast] = useState<Past[]>([]);
   /** Suggestions still to check after the current one */
   const [waiting, setWaiting] = useState<Suggestion[]>([]);
   const [batchSize, setBatchSize] = useState(0);
@@ -89,6 +99,7 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
     );
     if (!found) return;
     setBatchSize(found.length);
+    setPast([]);
     setIsNothingLeft(!found.length);
     showSuggestions(found);
   }, [reader, run, showSuggestions]);
@@ -99,6 +110,18 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
   useEffect(() => {
     if (shouldStart) void findMore();
   }, [shouldStart, findMore]);
+
+  const remember = () =>
+    setPast([...past, { draft: draft!, waiting, shapes, skipped: map.skipped }]);
+  const goBack = () => {
+    const last = past.at(-1);
+    if (!last) return;
+    void update({ shapes: last.shapes, skipped: last.skipped });
+    setDraft(last.draft);
+    setWaiting(last.waiting);
+    setPast(past.slice(0, -1));
+    setIsOverview(false);
+  };
 
   const approve = () => {
     if (!draft) return;
@@ -111,20 +134,27 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
       setDraft(null);
     } else {
       void update({ shapes: [...shapes, shape] });
-      if (draft.from === "suggestion") showSuggestions(waiting);
-      else setDraft(null);
+      if (draft.from === "suggestion") {
+        remember();
+        showSuggestions(waiting);
+      } else setDraft(null);
     }
   };
   const approveAll = () => {
+    remember();
     void update({ shapes: [...shapes, ...[draft!, ...waiting].map(toShape)] });
     showSuggestions([]);
   };
   const skip = () => {
+    remember();
     void update({ skipped: [...map.skipped, draft!.outline] });
     showSuggestions(waiting);
   };
-  const remove = (id: string) => {
-    void update({ shapes: shapes.filter((s) => s.id !== id) });
+  const remove = (id: string, name: string) => {
+    void update(
+      { shapes: shapes.filter((s) => s.id !== id) },
+      `Removed ${name || "a shape"}`,
+    );
     setDraft(null);
   };
 
@@ -159,7 +189,8 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
     setEdge(null);
     setDraft(
       draft
-        ? { ...draft, outline }
+        ? // The other sizes would throw the painting away
+          { ...draft, outline, ...(draft.from === "press" && { guesses: [] }) }
         : {
             ...reader.describe(outline, { ...map, names }),
             from: "press",
@@ -209,9 +240,16 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
       <>
         {draft.from === "suggestion" && (
           <div className={styles.field}>
-            <span>
-              Suggestion {number} of {batchSize}
-            </span>
+            <div className={styles.progress}>
+              <span>
+                Suggestion {number} of {batchSize}
+              </span>
+              {past.length > 0 && (
+                <Button look="quiet" onClick={goBack}>
+                  Go back
+                </Button>
+              )}
+            </div>
             <div className={styles.count} aria-hidden="true">
               {Array.from({ length: batchSize }, (_, i) => (
                 <i
@@ -250,12 +288,7 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
                     key={i}
                     type="button"
                     aria-pressed={outline === draft.outline}
-                    onClick={() =>
-                      setDraft({
-                        ...draft,
-                        ...reader.describe(outline, { ...map, names }),
-                      })
-                    }
+                    onClick={() => change({ outline })}
                   >
                     {["Small", "Medium", "Large"].at(
                       draft.guesses.length === 2 ? i * 2 : i,
@@ -275,7 +308,7 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
             <Button onClick={() => setDraft(null)}>Cancel</Button>
           )}
           {draft.from === "map" && (
-            <Button onClick={() => remove(draft.id)}>Remove</Button>
+            <Button onClick={() => remove(draft.id, draft.name)}>Remove</Button>
           )}
           <Button look="primary" onClick={approve}>
             {draft.from === "map"
@@ -305,6 +338,11 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
             ? "Nothing else was found. Press a place on the map to add it yourself."
             : "Look for more, or press a place on the map to add or change it."}
         </p>
+        {past.length > 0 && isOverview && (
+          <Button look="quiet" onClick={goBack}>
+            Go back to the last suggestion
+          </Button>
+        )}
         {shapes.length > 0 && (
           <ul className={styles.list}>
             {shapes.map((shape) => (

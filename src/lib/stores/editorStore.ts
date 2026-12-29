@@ -9,24 +9,37 @@ interface EditorState {
   /** Whether the last change is on the disk */
   saved: "yes" | "saving" | "failed";
   open: (id: string | null) => Promise<void>;
-  update: (changes: Partial<EditorMap>) => Promise<void>;
+  /** `undoText` says what was done, such as "Removed Bree". It can be undone until the next change. */
+  update: (changes: Partial<EditorMap>, undoText?: string) => Promise<void>;
+  lastStep: { text: string; before: EditorMap } | null;
+  undo: () => Promise<void>;
 }
 
 export const useEditorStore = create<EditorState>((set, get) => ({
   map: undefined,
   saved: "yes",
+  lastStep: null,
 
   open: async (id) => {
-    set({ map: undefined, saved: "yes" });
+    set({ map: undefined, saved: "yes", lastStep: null });
     const map = id ? await loadMap(id).catch(() => undefined) : undefined;
     set({ map: map ?? null });
   },
 
-  update: async (changes) => {
+  undo: async () => {
+    const { lastStep, update } = get();
+    if (lastStep) await update(lastStep.before);
+  },
+
+  update: async (changes, undoText) => {
     const { map } = get();
     if (!map) return;
     const next = { ...map, ...changes, updatedAt: Date.now() };
-    set({ map: next, saved: "saving" });
+    set({
+      map: next,
+      saved: "saving",
+      lastStep: undoText ? { text: undoText, before: map } : null,
+    });
     const isSaved = await saveMap(next).then(
       () => true,
       () => false,

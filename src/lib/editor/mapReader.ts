@@ -12,7 +12,7 @@ import {
   outlineArea,
   outlineBox,
 } from "./geometry";
-import { isMissingSpace, kindInName, likelyName, namesOn, niceCase } from "./names";
+import { looksCutOff, kindInName, likelyName, namesOn, niceCase } from "./names";
 import { maskOf, pictureOf, shareIn } from "./raster";
 import type { ReadText } from "./textBoxes";
 import { traceGrid } from "./traceGrid";
@@ -42,7 +42,8 @@ interface WhatIsThere {
 }
 
 export const BATCH = 5;
-const SURE = 0.9;
+/** Right names score above this, and most wrong ones below it */
+const SURE = 0.97;
 /** Widths at which the patterns are searched: first the whole map, then sharper */
 const FIRST_WIDTH = 1400;
 const SHARP_WIDTH = 2100;
@@ -509,7 +510,7 @@ const toMapName = ({ text, score, ...box }: ReadText): MapName => ({
   ...box,
   id: crypto.randomUUID(),
   text: niceCase(text),
-  isDoubtful: score < SURE || isMissingSpace(text),
+  isDoubtful: score < SURE || looksCutOff(text),
 });
 
 /** Whether an area is as light as the sea, on a map where the land isn't */

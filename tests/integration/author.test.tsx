@@ -82,7 +82,7 @@ describe("an author", () => {
     await openEditor();
 
     await heading("Check the names");
-    expect(screen.getByText(/1 of 2 names may be wrong/)).toBeVisible();
+    expect(screen.getByText(/1 of 2 names were hard to read/)).toBeVisible();
     fireEvent.change(screen.getByDisplayValue("Bre"), { target: { value: "Bree" } });
     press("Confirm names");
 
@@ -117,6 +117,50 @@ describe("an author", () => {
       skipped: [suggestions[1].outline],
       lines: square(600, 400, 50),
     });
+  });
+
+  it("brings back a name that was removed by mistake", async () => {
+    await openEditor({ names: [name("Bree", true)] });
+    press("Remove Bree");
+    await heading("No names on this map");
+    press("Undo");
+    expect(await screen.findByDisplayValue("Bree")).toBeVisible();
+    expect((await saved()).names).toHaveLength(1);
+  });
+
+  it("goes back to an earlier suggestion, and forgets the answer", async () => {
+    await openEditor({ step: "shapes", names: [] });
+    await heading("Is this a forest?");
+    press("Yes, add it");
+    press("No, skip");
+    press("Go back");
+    press("Go back");
+    await heading("Is this a forest?");
+    expect(screen.getByText("Suggestion 1 of 3")).toBeVisible();
+    await waitFor(async () =>
+      expect(await saved()).toMatchObject({ shapes: [], skipped: [] }),
+    );
+  });
+
+  it("keeps the kind and name of a shape when its size changes", async () => {
+    const [small, large] = [square(0, 0, 10), square(0, 0, 400)];
+    reader.traceAt.mockResolvedValue([small, large]);
+    reader.describe.mockReturnValue({ kind: "forest", name: "", outline: small });
+    const shape = { id: "s", kind: "water" as const, name: "Sea", outline: square(900, 600, 50) };
+    await openEditor({ step: "shapes", names: [], shapes: [shape] });
+    const stage = screen.getByTestId("map-stage");
+    stage.setPointerCapture = () => {};
+    // The test browser has no sizes, so this is a spot near the middle
+    fireEvent.pointerDown(stage, { pointerId: 1, clientX: 5, clientY: 5 });
+    fireEvent.pointerUp(stage, { pointerId: 1, clientX: 5, clientY: 5 });
+    await heading("This shape");
+    fireEvent.click(screen.getByLabelText("Mountains"));
+    press("Large");
+    expect(screen.getByLabelText("Mountains")).toBeChecked();
+    press("Add it");
+    await waitFor(async () =>
+      expect((await saved()).shapes[1]).toMatchObject({ kind: "mountains", outline: large }),
+    );
   });
 
   it("approves a whole round at once", async () => {
@@ -154,6 +198,9 @@ describe("an author", () => {
     press("Change Mirkwood");
     press("Remove");
     await heading("0 shapes on the map");
+    press("Undo");
+    await heading("1 shape on the map");
+    expect(screen.getByText("Mirkwood")).toBeVisible();
   });
 
   it("lights up a shape from the list and from the map", async () => {

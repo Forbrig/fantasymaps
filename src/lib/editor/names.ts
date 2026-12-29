@@ -21,8 +21,9 @@ export function niceCase(text: string): string {
     .replace(/ (Of|The|And) /g, (word) => word.toLowerCase());
 }
 
-/** "THEVALE" was probably written as "THE VALE". */
-export const isMissingSpace = (text: string) => /^the\p{L}{3,}$/iu.test(text);
+/** "THEVALE" was probably "THE VALE", and "rest" only the end of "Forest". */
+export const looksCutOff = (text: string) =>
+  /^the\p{L}{3,}$/iu.test(text) || /^\p{Ll}/u.test(text);
 
 /** How much of the text is inside the outline, from 0 to 1 */
 function partInside(name: MapName, outline: Outline) {
