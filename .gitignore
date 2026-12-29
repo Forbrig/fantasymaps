@@ -49,3 +49,7 @@ next-env.d.ts
 
 # copied from node_modules by scripts/copy-onnx.mjs
 /public/models/onnx
+
+# Private notes
+/HANDOFF.md
+/visitor-test-list.md
