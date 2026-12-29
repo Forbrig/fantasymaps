@@ -42,7 +42,7 @@ export function MapSymbols({ worldMap }: { worldMap: WorldMap }) {
           filter={["==", ["get", "symbol"], symbol]}
           layout={{
             "icon-image": symbol,
-            "icon-size": onMap(SYMBOLS[symbol].size, 1 / SIZE),
+            "icon-size": onMap(worldMap, SYMBOLS[symbol].size, 1 / SIZE),
             "icon-anchor": "bottom",
             "icon-offset": [0, SIZE * 0.35],
             "icon-allow-overlap": true,

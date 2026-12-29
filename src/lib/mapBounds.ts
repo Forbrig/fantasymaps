@@ -6,47 +6,53 @@ type LngLat = [number, number];
 type Size = Pick<WorldMap, "width" | "height">;
 
 /**
- * A map picture always covers every longitude. How much of the latitudes it
- * covers depends on its proportions.
+ * MapLibre only draws inside a square world. The longest side of a picture fills
+ * it, so a wide map covers every longitude, and a tall one every latitude.
  */
-export const MAP_MAX_LNG = 180;
+const longestSide = ({ width, height }: Size) => Math.max(width, height);
 
 const degrees = (radians: number) => (radians * 180) / Math.PI;
 const latitudeAt = (part: number) => degrees(Math.atan(Math.sinh(part)));
 
-export const mapMaxLat = ({ width, height }: Size) =>
-  latitudeAt((Math.PI * height) / width);
+export const mapMaxLat = (map: Size) =>
+  latitudeAt((Math.PI * map.height) / longestSide(map));
+
+/** How much of the world's width the map takes, from 0 to 1. Less than 1 when it is tall. */
+export const shareOfWorld = (map: Size) => map.width / longestSide(map);
+export const mapMaxLng = (map: Size) => 180 * shareOfWorld(map);
 
 /** Where a pixel of the picture is on the map. */
-export const pixelToLngLat = (
-  { width, height }: Size,
-  x: number,
-  y: number,
-): LngLat => [
-  (x / width) * 360 - 180,
-  latitudeAt((Math.PI * (height - 2 * y)) / width),
+export const pixelToLngLat = (map: Size, x: number, y: number): LngLat => [
+  (180 * (2 * x - map.width)) / longestSide(map),
+  latitudeAt((Math.PI * (map.height - 2 * y)) / longestSide(map)),
 ];
 
 /**
  * [west, south, east, north]. Just inside 180 degrees: MapLibre reads 180 as
  * -180, which would make the map zero wide.
  */
-export const mapBounds = (map: Size): [number, number, number, number] => [
-  -179.999,
-  -mapMaxLat(map),
-  179.999,
-  mapMaxLat(map),
-];
+export const mapBounds = (map: Size): [number, number, number, number] => {
+  const lng = Math.min(179.999, mapMaxLng(map));
+  const lat = mapMaxLat(map);
+  return [-lng, -lat, lng, lat];
+};
 
 /** Corners of the picture, clockwise from the top left */
 export const mapCorners = (map: Size): [LngLat, LngLat, LngLat, LngLat] => {
+  const lng = mapMaxLng(map);
   const lat = mapMaxLat(map);
   return [
-    [-MAP_MAX_LNG, lat],
-    [MAP_MAX_LNG, lat],
-    [MAP_MAX_LNG, -lat],
-    [-MAP_MAX_LNG, -lat],
+    [-lng, lat],
+    [lng, lat],
+    [lng, -lat],
+    [-lng, -lat],
   ];
+};
+
+/** Size of the overview in the corner. A tall one would cover the zoom buttons above it. */
+export const minimapSize = ({ width, height }: Size) => {
+  const scale = Math.min(194 / width, 146 / height);
+  return { width: width * scale, height: height * scale };
 };
 
 export const pictureStyle = (

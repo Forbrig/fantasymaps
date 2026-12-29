@@ -11,7 +11,7 @@ import {
   ringArea,
   simplify,
 } from "@/lib/editor/geometry";
-import { pixelToLngLat } from "@/lib/mapBounds";
+import { pixelToLngLat, shareOfWorld } from "@/lib/mapBounds";
 import type { Outline, Point, Ring, ShapeKind } from "@/types/editorMap";
 import type { WorldMap } from "@/types/worldMap";
 
@@ -45,8 +45,9 @@ const SYMBOL_OF: Partial<Record<ShapeKind, MapSymbol>> = {
 };
 
 /** A length on a map 1400 pixels wide, in screen pixels. It grows with the zoom. */
-export const onMap = (length: number, factor = 1) => {
-  const at = (zoom: number) => ((length * 512 * 2 ** zoom) / 1400) * factor;
+export const onMap = (map: Size, length: number, factor = 1) => {
+  const mapWidth = 512 * shareOfWorld(map);
+  const at = (zoom: number) => ((length * mapWidth * 2 ** zoom) / 1400) * factor;
   return [
     "interpolate",
     ["exponential", 2],
@@ -109,12 +110,12 @@ export function drawnStyle(
     source,
     ...more,
     layout: { "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": INK, "line-width": onMap(width), ...paint },
+    paint: { "line-color": INK, "line-width": onMap(map, width), ...paint },
   });
   // Lines in the water along the coast, as on old maps
   const ripples = [5, 10].map((away, i) =>
     line(`ripple-${i}`, "shores", 0.9, {
-      "line-offset": onMap(-away),
+      "line-offset": onMap(map, -away),
       "line-opacity": 0.4 - i * 0.18,
     }),
   );

@@ -46,6 +46,15 @@ describe("a drawn map", () => {
     ]);
   });
 
+  it("keeps lines as thick as the picture shows them, also when it is tall", () => {
+    const widthAtMostZoom = (size: { width: number; height: number }) => {
+      const layer = drawnStyle({ ...map, ...size }).layers.find((l) => l.id === "shore")!;
+      return (layer.paint as { "line-width": number[] })["line-width"].at(-1)!;
+    };
+    const wide = widthAtMostZoom({ width: 1400, height: 1000 });
+    expect(widthAtMostZoom({ width: 1400, height: 2800 })).toBeCloseTo(wide / 2);
+  });
+
   it("is what the built-in maps are", () => {
     expect(BUILT_IN_MAPS.every(isDrawn)).toBe(true);
   });
