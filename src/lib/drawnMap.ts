@@ -9,11 +9,11 @@ import {
   labelPoint,
   outlineBox,
   ringArea,
-  simplify,
 } from "@/lib/editor/geometry";
 import { pixelToLngLat, shareOfWorld } from "@/lib/mapBounds";
 import type { Outline, Point, Ring, ShapeKind } from "@/types/editorMap";
 import type { WorldMap } from "@/types/worldMap";
+import { roundCoast, shoreOf, wavesOf } from "./waves";
 
 /**
  * Draws a map from its shapes instead of showing the picture, so it stays sharp
@@ -27,6 +27,12 @@ const FILLS: Record<ShapeKind, [color: string, opacity: number]> = {
   mountains: ["#c7ad7d", 0.55],
   forest: ["#a3b47c", 0.75],
 };
+
+/** The lines in the water: how far from the coast, on a map 1400 pixels wide */
+const WAVES = [
+  { away: 5, opacity: 0.4 },
+  { away: 10, opacity: 0.22 },
+];
 
 type Size = Pick<WorldMap, "width" | "height">;
 type DrawnMap = WorldMap & Required<Pick<WorldMap, "drawing">>;
@@ -86,13 +92,16 @@ export function drawnStyle(
       coordinates: outline.map((area) => area.map(place)),
     },
   });
-  const shores = shapes
+  const path = (points: Point[], properties = {}) => ({
+    type: "Feature" as const,
+    properties,
+    geometry: { type: "LineString" as const, coordinates: place(points) },
+  });
+  const water = shapes
     .filter((shape) => shape.kind === "water")
-    .flatMap(({ outline }) =>
-      outline
-        .flat()
-        .flatMap((ring) => shoreOf(simplify(ring, map.width / 1100), map)),
-    );
+    .map(({ outline }) => roundCoast(outline, map));
+  const land = shapes.filter((shape) => shape.kind !== "water");
+  const shores = water.flat(2).flatMap((ring) => shoreOf(ring, map));
 
   const fill = (kind: ShapeKind): LayerSpecification => ({
     id: kind,
@@ -116,25 +125,25 @@ export function drawnStyle(
     paint: { "line-color": INK, "line-width": onMap(map, width), ...paint },
   });
   // Lines in the water along the coast, as on old maps
-  const ripples = [5, 10].map((away, i) =>
-    line(`ripple-${i}`, "shores", 0.9, {
-      "line-offset": onMap(map, -away),
-      "line-opacity": 0.4 - i * 0.18,
-    }),
-  );
+  const scale = map.width / 1400;
+  const waves = isMinimap
+    ? []
+    : WAVES.map(({ away }) => water.flatMap((w) => wavesOf(w, away * scale, map)));
 
   return {
     version: 8,
     sources: {
       paper: collection([areas([[wholeMap(map)]])]),
-      shapes: collection(shapes.map((s) => areas(s.outline, s.kind))),
+      shapes: collection([
+        ...water.map((outline) => areas(outline, "water")),
+        ...land.map((s) => areas(s.outline, s.kind)),
+      ]),
       lines: collection([areas(lines)]),
-      shores: collection(
-        shores.map((shore) => ({
-          type: "Feature",
-          properties: {},
-          geometry: { type: "LineString", coordinates: place(shore) },
-        })),
+      shores: collection(shores.map((shore) => path(shore))),
+      waves: collection(
+        waves.flatMap((lines, i) =>
+          lines.map((wave) => path(wave, { opacity: WAVES[i].opacity })),
+        ),
       ),
     },
     layers: [
@@ -145,7 +154,7 @@ export function drawnStyle(
         paint: { "fill-color": PAPER },
       },
       fill("water"),
-      ...(isMinimap ? [] : ripples),
+      line("waves", "waves", 0.9, { "line-opacity": ["get", "opacity"] }),
       line("shore", "shores", isMinimap ? 4 : 2),
       fill("region"),
       line(
@@ -174,26 +183,6 @@ const wholeMap = ({ width, height }: Size): Ring => [
   [0, height],
   [0, 0],
 ];
-
-/** The coast of a water shape: its border, without the parts along the edge of the picture. */
-export function shoreOf(ring: Ring, { width, height }: Size): Point[][] {
-  const near = Math.max(width, height) * 0.006;
-  const isOnEdge = ([x, y]: Point) =>
-    x < near || y < near || x > width - near || y > height - near;
-  const pieces: Point[][] = [];
-  let piece: Point[] = [];
-  for (const point of ring) {
-    if (!isOnEdge(point)) {
-      piece.push(point);
-      continue;
-    }
-    // The line still has to reach the edge
-    if (piece.some((p) => !isOnEdge(p))) pieces.push([...piece, point]);
-    piece = [point];
-  }
-  if (piece.length > 1) pieces.push(piece);
-  return pieces;
-}
 
 /** Where to put the trees and mountains, from the top of the map to the bottom. */
 export function symbolPoints(map: DrawnMap): FeatureCollection {

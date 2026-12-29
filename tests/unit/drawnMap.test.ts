@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN_MAPS } from "@/data/maps";
-import { drawnStyle, isDrawn, shoreOf, SYMBOLS, symbolPoints } from "@/lib/drawnMap";
+import { drawnStyle, isDrawn, SYMBOLS, symbolPoints } from "@/lib/drawnMap";
+import { shoreOf } from "@/lib/waves";
 import type { Outline, Point } from "@/types/editorMap";
 import type { WorldMap } from "@/types/worldMap";
 
