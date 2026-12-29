@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { ThemeButton } from "@/components/layout/ThemeButton";
 import { Button } from "@/components/ui/Button";
 import iconButton from "@/components/ui/IconButton.module.scss";
 import { Panel } from "@/components/ui/Panel";
+import { toWorldMap } from "@/lib/editor/toWorldMap";
 import { useEditorStore } from "@/lib/stores/editorStore";
 import { EDITOR_STEPS, type EditorMap, STEP_NAMES } from "@/types/editorMap";
+import { MapPreview } from "./MapPreview";
 import { MapStage, type MapStageProps } from "./MapStage";
 import styles from "./EditorFrame.module.scss";
 
@@ -18,6 +20,7 @@ const SAVED = {
 };
 
 interface EditorFrameProps {
+  /** With the changes the author is making now, so the preview shows them */
   map: EditorMap;
   picture: string;
   title: string;
@@ -26,18 +29,29 @@ interface EditorFrameProps {
   /** Buttons that float over the map */
   toolbar?: ReactNode;
   stage?: Omit<MapStageProps, "picture" | "width" | "height">;
-  /** Shown instead of the picture to work on */
-  preview?: ReactNode;
 }
 
 /** EditorFrame — the steps on top, the map, and a panel with what to do now. */
 export function EditorFrame(props: EditorFrameProps) {
-  const { map, picture, title, panel, toolbar, stage, preview } = props;
+  const { map, picture, title, panel, toolbar, stage } = props;
   const saved = useEditorStore((s) => s.saved);
   const update = useEditorStore((s) => s.update);
   const lastStep = useEditorStore((s) => s.lastStep);
   const undo = useEditorStore((s) => s.undo);
   const step = EDITOR_STEPS.indexOf(map.step);
+  // The last step is about the finished map, so it starts with it
+  const [wantsPreview, setWantsPreview] = useState(map.step === "finish");
+  // Painting needs the picture, so every time it starts with that
+  const isPainting = !!toolbar;
+  const [wasPainting, setWasPainting] = useState(isPainting);
+  const [previewsPainting, setPreviewsPainting] = useState(false);
+  if (wasPainting !== isPainting) {
+    setWasPainting(isPainting);
+    setPreviewsPainting(false);
+  }
+  const isPreview = isPainting ? previewsPainting : wantsPreview;
+  const setPreview = isPainting ? setPreviewsPainting : setWantsPreview;
+  const worldMap = useMemo(() => toWorldMap(map, picture), [map, picture]);
 
   return (
     <main className={styles.root}>
@@ -76,24 +90,30 @@ export function EditorFrame(props: EditorFrameProps) {
           ))}
         </nav>
         <div className={styles.actions}>
-          {map.names && map.step !== "finish" && (
-            <Button onClick={() => void update({ step: "finish" })}>
-              Preview map
-            </Button>
-          )}
+          <Button
+            data-preview
+            // There is nothing to see before the names are read
+            disabled={!map.names}
+            onClick={() => setPreview(!isPreview)}
+          >
+            {isPreview ? "Show picture" : "Preview map"}
+          </Button>
           <ThemeButton />
         </div>
       </header>
 
       <div className={styles.stage}>
-        {preview ?? (
-          <MapStage
-            picture={picture}
-            width={map.width}
-            height={map.height}
-            {...stage}
-          />
-        )}
+        <MapStage
+          picture={picture}
+          width={map.width}
+          height={map.height}
+          {...stage}
+          {...(isPreview && {
+            cover: (view) => <MapPreview worldMap={worldMap} view={view} />,
+            onPress: undefined,
+            brush: undefined,
+          })}
+        />
         {toolbar && <div className={styles.toolbar}>{toolbar}</div>}
         {lastStep && !toolbar && (
           <div className={styles.toolbar} role="status">

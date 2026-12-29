@@ -23,6 +23,12 @@
   height: 100%;
 }
 
+.preview {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
 .gliding {
   transition: transform 0.35s ease-out;
 

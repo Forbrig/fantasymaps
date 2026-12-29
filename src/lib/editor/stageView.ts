@@ -1,3 +1,4 @@
+import { pixelToLngLat } from "@/lib/mapBounds";
 import type { Point } from "@/types/editorMap";
 import type { Box } from "./geometry";
 
@@ -40,4 +41,18 @@ export function zoomAt(view: StageView, by: number, [x, y]: Point): StageView {
     x: x - (x - view.x) * change,
     y: y - (y - view.y) * change,
   };
+}
+
+type Size = { width: number; height: number };
+
+/** The same view for MapLibre, so a finished map lies exactly over its picture. */
+export function sameViewOnMap(view: StageView, map: Size, screen: Size) {
+  const [longitude, latitude] = pixelToLngLat(
+    map,
+    (screen.width / 2 - view.x) / view.scale,
+    (screen.height / 2 - view.y) / view.scale,
+  );
+  // At zoom 0 the longest side is 512 pixels
+  const zoom = Math.log2((Math.max(map.width, map.height) * view.scale) / 512);
+  return { longitude, latitude, zoom };
 }

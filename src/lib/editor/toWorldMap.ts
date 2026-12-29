@@ -62,7 +62,7 @@ export function toWorldMap(map: EditorMap, picture: string): WorldMap {
     height,
     drawing: {
       shapes: map.shapes.map(({ kind, outline }) => ({ kind, outline })),
-      lines: map.lines ?? [],
+      lines: [],
     },
     hasNamesOnPicture: !!map.names?.length,
     places: [

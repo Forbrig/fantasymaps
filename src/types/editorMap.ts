@@ -59,8 +59,6 @@ export interface EditorMap {
   /** null until the names were read or skipped */
   names: MapName[] | null;
   shapes: MapShape[];
-  /** Rivers, roads and other lines, traced when the shapes are done */
-  lines?: Outline;
   /** Suggestions the author didn't want, so they aren't offered again */
   skipped: Outline[];
   isFinished: boolean;

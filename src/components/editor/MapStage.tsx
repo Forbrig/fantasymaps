@@ -35,6 +35,8 @@ export interface MapStageProps {
   spotlight?: Outline | null;
   /** While there is a brush, dragging paints instead of moving the map */
   brush?: Brush | null;
+  /** Drawn over the picture. It gets the view, to stay in the right place */
+  cover?: (view: StageView) => ReactNode;
   /** A name to show at a spot of the map */
   label?: { text: string; at: Point } | null;
   /** The author pressed a spot, without dragging */
@@ -46,7 +48,7 @@ const DRAG_STARTS_AT = 6;
 /** MapStage — the picture to work on. Drag to move, scroll or pinch to zoom. */
 export function MapStage(props: MapStageProps) {
   const { picture, width, height, children, focus, spotlight, brush } = props;
-  const { label, onPress } = props;
+  const { cover, label, onPress } = props;
   const root = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<StageView>({ x: 0, y: 0, scale: 0.2 });
   const [isGliding, setIsGliding] = useState(false);
@@ -230,6 +232,7 @@ export function MapStage(props: MapStageProps) {
           />
         )}
       </svg>
+      {cover?.(view)}
       {label && (
         <span
           className={styles.label}

@@ -171,7 +171,8 @@
   .actions {
     flex: none;
 
-    > button {
+    // Only the preview, so the title keeps some room
+    > button:not([data-preview]) {
       display: none;
     }
   }

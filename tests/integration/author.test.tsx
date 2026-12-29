@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EditorPage } from "@/components/editor/EditorPage";
 import { MapsPage } from "@/components/maps/MapsPage";
 import { deleteMap, listMaps, loadMap, saveMap } from "@/lib/editor/mapStorage";
+import type { WorldMap } from "@/types/worldMap";
 import type { EditorMap, MapName, Outline } from "@/types/editorMap";
 
 const push = vi.hoisted(() => vi.fn());
@@ -18,7 +19,6 @@ const reader = vi.hoisted(() => ({
   readNameAt: vi.fn(),
   suggest: vi.fn(),
   traceAt: vi.fn(),
-  traceLines: vi.fn(),
   describe: vi.fn(),
   stop: vi.fn(),
 }));
@@ -31,8 +31,10 @@ vi.mock("@/lib/editor/mapReader", () => ({
 
 // The test browser can't draw a real map
 vi.mock("@/components/editor/MapPreview", () => ({
-  MapPreview: ({ worldMap }: { worldMap: { title: string } }) => (
-    <div data-testid="preview">{worldMap.title}</div>
+  MapPreview: ({ worldMap }: { worldMap: WorldMap }) => (
+    <div data-testid="preview" data-shapes={worldMap.drawing?.shapes.length}>
+      {worldMap.title}
+    </div>
   ),
 }));
 
@@ -69,7 +71,6 @@ beforeEach(async () => {
   URL.revokeObjectURL = () => {};
   reader.readNames.mockResolvedValue([name("Old Forest"), name("Bre", true)]);
   reader.suggest.mockResolvedValue(suggestions);
-  reader.traceLines.mockResolvedValue(square(600, 400, 50));
   const { MapReader } = await import("@/lib/editor/mapReader");
   vi.mocked(MapReader).mockImplementation(function () {
     return reader as never;
@@ -115,7 +116,6 @@ describe("an author", () => {
         { kind: "region", name: "Shire" },
       ],
       skipped: [suggestions[1].outline],
-      lines: square(600, 400, 50),
     });
   });
 
@@ -168,6 +168,76 @@ describe("an author", () => {
     await heading("Is this a forest?");
     press("Add all 3");
     await heading("3 shapes on the map");
+  });
+
+  it("takes a quick look at the finished map, and stays where they were", async () => {
+    await openEditor({ step: "shapes", names: [] });
+    await heading("Is this a forest?");
+    press("Yes, add it");
+    press("Preview map");
+    expect(screen.getByTestId("preview")).toBeVisible();
+    expect(screen.getByText("Suggestion 2 of 3")).toBeVisible();
+    // Dragging and zooming still work, so both can be compared at the same spot
+    expect(screen.getByTestId("map-stage")).toBeVisible();
+
+    press("Show picture");
+    expect(screen.queryByTestId("preview")).toBeNull();
+    expect(screen.getByText("Suggestion 2 of 3")).toBeVisible();
+    await waitFor(async () =>
+      expect(await saved()).toMatchObject({ step: "shapes", shapes: [{ kind: "forest" }] }),
+    );
+  });
+
+  it("doesn't add a place by pressing on the preview", async () => {
+    const shape = { id: "s", kind: "forest" as const, name: "Wood", outline: square(0, 0) };
+    await openEditor({ step: "shapes", names: [], shapes: [shape] });
+    press("Preview map");
+    const stage = screen.getByTestId("map-stage");
+    stage.setPointerCapture = () => {};
+    fireEvent.pointerDown(stage, { pointerId: 1, clientX: 5, clientY: 5 });
+    fireEvent.pointerUp(stage, { pointerId: 1, clientX: 5, clientY: 5 });
+    expect(reader.traceAt).not.toHaveBeenCalled();
+  });
+
+  it("sees the picture while painting an edge", async () => {
+    await openEditor({ step: "shapes", names: [] });
+    await heading("Is this a forest?");
+    press("Preview map");
+    fireEvent.click(screen.getByText("Fix the edge"));
+    expect(screen.queryByTestId("preview")).toBeNull();
+  });
+
+  it("can preview the map while painting, without painting by accident", async () => {
+    await openEditor({ step: "shapes", names: [] });
+    await heading("Is this a forest?");
+    fireEvent.click(screen.getByText("Fix the edge"));
+    const stage = screen.getByTestId("map-stage");
+    expect(stage).toHaveAttribute("data-brush");
+    press("Preview map");
+    // The shape that is being painted is already on it
+    expect(screen.getByTestId("preview")).toHaveAttribute("data-shapes", "1");
+    expect(stage).not.toHaveAttribute("data-brush");
+    press("Show picture");
+    expect(stage).toHaveAttribute("data-brush");
+    // The next time starts with the picture again
+    press("Preview map");
+    press("Cancel");
+    fireEvent.click(screen.getByText("Fix the edge"));
+    expect(screen.queryByTestId("preview")).toBeNull();
+  });
+
+  it("always sees the preview button, also before the names are read", async () => {
+    reader.readNames.mockReturnValue(new Promise(() => {}));
+    await openEditor({ step: "names" });
+    expect(screen.getByRole("button", { name: "Preview map" })).toBeDisabled();
+  });
+
+  it("can look at the picture once more before saving", async () => {
+    await openEditor({ step: "finish", names: [] });
+    expect(screen.getByTestId("preview")).toBeVisible();
+    press("Show picture");
+    expect(screen.queryByTestId("preview")).toBeNull();
+    await heading("Your map is ready");
   });
 
   it("is told when there is nothing left to find", async () => {

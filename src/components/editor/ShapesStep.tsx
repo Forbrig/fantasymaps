@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useWork } from "@/hooks/useWork";
 import {
@@ -341,9 +341,18 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
     : round && { x: 0, y: 0, width: map.width, height: map.height };
   const hiddenId = draft?.from === "map" ? draft.id : null;
 
+  const painted = edge?.outline;
+  const mapWithPainting = useMemo(() => {
+    if (!draft || !painted) return map;
+    const id = hiddenId ?? "painted";
+    const others = map.shapes.filter((s) => s.id !== id);
+    const { kind, name } = draft;
+    return { ...map, shapes: [...others, { id, kind, name, outline: painted }] };
+  }, [map, draft, painted, hiddenId]);
+
   return (
     <EditorFrame
-      map={map}
+      map={mapWithPainting}
       picture={picture}
       title={title}
       panel={panel}

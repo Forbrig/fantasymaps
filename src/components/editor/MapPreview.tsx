@@ -1,20 +1,32 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Map as MapLibre } from "react-map-gl/maplibre";
 import { MapSymbols } from "@/components/Map/MapSymbols";
 import { PlaceMarker } from "@/components/Map/PlaceMarker";
 import { drawnStyle, isDrawn } from "@/lib/drawnMap";
-import { mapBounds, pictureMapStyle } from "@/lib/mapBounds";
+import { type StageView, sameViewOnMap } from "@/lib/editor/stageView";
+import { pictureMapStyle } from "@/lib/mapBounds";
 import type { WorldMap } from "@/types/worldMap";
+import styles from "./MapStage.module.scss";
 
 const nothing = () => {};
 
-/** MapPreview — the finished map, the way readers will see it. */
-export function MapPreview({ worldMap }: { worldMap: WorldMap }) {
+interface MapPreviewProps {
+  worldMap: WorldMap;
+  view: StageView;
+}
+
+/** MapPreview — the finished map, exactly over the picture. The picture below it moves both. */
+export function MapPreview({ worldMap, view }: MapPreviewProps) {
   const { drawing, width, height } = worldMap;
   const [isLoaded, setIsLoaded] = useState(false);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const measure = useCallback((element: HTMLElement | null) => {
+    if (element)
+      setSize({ width: element.clientWidth, height: element.clientHeight });
+  }, []);
   // Typing a title changes the map too, but it doesn't have to be drawn again
   const style = useMemo(
     () =>
@@ -27,31 +39,35 @@ export function MapPreview({ worldMap }: { worldMap: WorldMap }) {
   const places = worldMap.places.filter(
     (place) => !isSmall || place.category === "region",
   );
-  const [west, south, east, north] = mapBounds(worldMap);
 
   return (
-    <MapLibre
-      initialViewState={{
-        bounds: [west, south, east, north],
-        fitBoundsOptions: { padding: 24 },
-      }}
-      mapStyle={style}
-      minZoom={-3}
-      maxZoom={4}
-      attributionControl={false}
-      renderWorldCopies={false}
-      dragRotate={false}
-      onLoad={() => setIsLoaded(true)}
-    >
-      {isLoaded && <MapSymbols worldMap={worldMap} />}
-      {places.map((place) => (
-        <PlaceMarker
-          key={place.id}
-          place={place}
-          isSelected={false}
-          onOpen={nothing}
-        />
-      ))}
-    </MapLibre>
+    // Only to look at, so the keyboard skips it too
+    <div ref={measure} className={styles.preview} inert>
+      {size && (
+        <MapLibre
+          {...sameViewOnMap(view, worldMap, size)}
+          mapStyle={style}
+          minZoom={-4}
+          maxZoom={8}
+          interactive={false}
+          attributionControl={false}
+          renderWorldCopies={false}
+          // MapLibre would keep the map inside the screen, but the picture can be dragged out
+          transformConstrain={(center, zoom) => ({ center, zoom: zoom ?? 0 })}
+          onLoad={() => setIsLoaded(true)}
+          onResize={(event) => measure(event.target.getContainer())}
+        >
+          {isLoaded && <MapSymbols worldMap={worldMap} />}
+          {places.map((place) => (
+            <PlaceMarker
+              key={place.id}
+              place={place}
+              isSelected={false}
+              onOpen={nothing}
+            />
+          ))}
+        </MapLibre>
+      )}
+    </div>
   );
 }
