@@ -1,0 +1,70 @@
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: center;
+  min-height: 305px;
+  padding: var(--space-2xl) var(--space-lg);
+  font: var(--text-caption);
+  color: var(--color-text-secondary);
+  text-align: center;
+  cursor: pointer;
+  background: var(--color-bg-surface);
+  border: 2px dashed var(--color-border-accent);
+
+  &[data-short] {
+    min-height: 232px;
+  }
+
+  &:hover,
+  &[data-over] {
+    background: var(--color-bg-accent-subtle);
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--color-border-accent);
+    outline-offset: 4px;
+  }
+
+  svg {
+    color: var(--color-icon-accent);
+  }
+
+  strong {
+    font: var(--text-heading);
+    letter-spacing: var(--tracking-heading);
+    color: var(--color-text-primary);
+  }
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+}
+
+.choose {
+  composes: secondary from "../ui/Button.module.scss";
+}
+
+.onPhone {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .root,
+  .root[data-short] {
+    min-height: 220px;
+  }
+
+  .onDesktop {
+    display: none;
+  }
+
+  .onPhone {
+    display: inline;
+  }
+}

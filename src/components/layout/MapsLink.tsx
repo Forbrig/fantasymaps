@@ -1,11 +1,11 @@
 import Link from "next/link";
 import styles from "@/components/ui/IconButton.module.scss";
 
-/** MapsLink — goes to the page with all maps. */
+/** MapsLink — goes to the home screen, with all maps. */
 export function MapsLink() {
   return (
     <Link
-      href="/maps"
+      href="/"
       className={styles.root}
       aria-label="All maps"
       title="All maps"

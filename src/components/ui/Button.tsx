@@ -17,6 +17,11 @@ interface ButtonLinkProps extends ComponentProps<typeof Link> {
   look?: Look;
 }
 
+/** LinkButton — looks like a link in the text, but does something here. */
+export function LinkButton({ className = "", ...props }: ComponentProps<"button">) {
+  return <button type="button" className={`${styles.link} ${className}`} {...props} />;
+}
+
 /** ButtonLink — looks like a button, but goes to another page. */
 export function ButtonLink({ look = "secondary", ...props }: ButtonLinkProps) {
   return <Link className={styles[look]} {...props} />;

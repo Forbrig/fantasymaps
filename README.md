@@ -16,7 +16,9 @@ Fantasy books often print a map near the cover, but it is hard to follow the sto
 - Press a city, landmark or region to read about it
 - Show only cities, landmarks, regions, mountains or rivers
 - Save bookmarks in your browser
+- Choose a map on the home screen, or start your own
 - Turn a drawing into a map: the names on it are read, seas, forests and mountains are found, and you approve or fix each one
+- Export your map as a file, and import it on another device
 - Switch between a light and a dark theme, on desktop or phone
 
 ### What is planned
@@ -78,6 +80,7 @@ src/
 │   ├── Search/          # Search box with suggestions
 │   ├── lore/            # Place details and bookmarks
 │   ├── editor/          # The map editor and its steps
+│   ├── home/            # The home screen: read, create, export and import
 │   ├── maps/            # The pages to choose and start a map
 │   ├── layout/          # Screen layout, filters and theme button
 │   └── ui/              # Shared pieces, such as the panel

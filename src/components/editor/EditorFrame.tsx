@@ -7,15 +7,9 @@ import { Button } from "@/components/ui/Button";
 import iconButton from "@/components/ui/IconButton.module.scss";
 import { Panel } from "@/components/ui/Panel";
 import { useEditorStore } from "@/lib/stores/editorStore";
-import { EDITOR_STEPS, type EditorMap, type EditorStep } from "@/types/editorMap";
+import { EDITOR_STEPS, type EditorMap, STEP_NAMES } from "@/types/editorMap";
 import { MapStage, type MapStageProps } from "./MapStage";
 import styles from "./EditorFrame.module.scss";
-
-const STEP_NAMES: Record<EditorStep, string> = {
-  names: "Names",
-  shapes: "Shapes",
-  finish: "Finish",
-};
 
 const SAVED = {
   yes: "Saved on this device",
@@ -48,7 +42,7 @@ export function EditorFrame(props: EditorFrameProps) {
   return (
     <main className={styles.root}>
       <header className={styles.top}>
-        <Link href="/maps" className={iconButton.root} aria-label="Back to my maps">
+        <Link href="/" className={iconButton.root} aria-label="Back to my maps">
           <svg
             width="20"
             height="20"

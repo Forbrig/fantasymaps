@@ -40,6 +40,12 @@ export interface MapShape {
 export const EDITOR_STEPS = ["names", "shapes", "finish"] as const;
 export type EditorStep = (typeof EDITOR_STEPS)[number];
 
+export const STEP_NAMES: Record<EditorStep, string> = {
+  names: "Names",
+  shapes: "Shapes",
+  finish: "Finish",
+};
+
 /** A map that someone is making from a picture. */
 export interface EditorMap {
   id: string;

@@ -1,0 +1,65 @@
+.root {
+  --picture-height: 360px;
+
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2xl);
+  list-style: none;
+
+  &[data-short] {
+    --picture-height: 170px;
+  }
+
+  li {
+    position: relative; // the link covers the whole card
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--color-bg-raised);
+    border: 1px solid var(--color-border-accent);
+  }
+
+  img {
+    width: 100%;
+    height: var(--picture-height);
+    object-fit: cover;
+  }
+
+  h3 {
+    font: var(--text-heading);
+    letter-spacing: var(--tracking-heading);
+    color: var(--color-text-primary);
+  }
+
+  p {
+    font: var(--text-caption);
+    color: var(--color-text-secondary);
+  }
+
+  a {
+    margin-top: var(--space-sm);
+
+    &::after {
+      position: absolute;
+      inset: 0;
+      content: "";
+    }
+  }
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+}
+
+@media (max-width: 640px) {
+  .root,
+  .root[data-short] {
+    --picture-height: 130px;
+
+    grid-template-columns: 1fr;
+    gap: var(--space-xl);
+  }
+}

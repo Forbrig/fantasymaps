@@ -35,7 +35,7 @@ export function EditorPage() {
       <main className={styles.empty}>
         <h1>This map isn&apos;t here</h1>
         <p>Maps are saved in the browser where they were made.</p>
-        <ButtonLink look="primary" href="/maps">
+        <ButtonLink look="primary" href="/">
           Go to all maps
         </ButtonLink>
       </main>
