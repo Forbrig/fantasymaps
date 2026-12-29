@@ -9,7 +9,7 @@ export const TEST_DRAWINGS = [
   {
     title: "Westeros",
     book: "Game of Thrones",
-    picture: "/maps/westeros/drawing.jpg",
+    picture: "/maps/westeros/map.jpg",
     minimap: "/maps/westeros/minimap.jpg",
   },
 ];

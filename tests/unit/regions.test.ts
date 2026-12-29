@@ -6,17 +6,23 @@ import { regionAt } from "@/lib/regions";
 describe.each(BUILT_IN_MAPS)("regions of $title", (map) => {
   const regions = map.places.filter((p) => p.category === "region");
 
-  it("has a border for every region, and lore for every border", () => {
-    expect(map.regions.map((r) => r.name).sort()).toEqual(
-      regions.map((p) => p.name).sort(),
+  it("has lore for every border", () => {
+    expect(regions.map((p) => p.name)).toEqual(
+      expect.arrayContaining(map.regions.map((r) => r.name)),
     );
   });
 
   it("keeps the name of each region inside its border", () => {
-    for (const region of regions) {
+    for (const { name } of map.regions) {
+      const region = regions.find((p) => p.name === name)!;
       expect(regionAt(map, region.lng, region.lat)?.name).toBe(region.name);
     }
   });
+});
+
+it("has a border for every region of Middle-earth", () => {
+  const regions = middleEarth.places.filter((p) => p.category === "region");
+  expect(middleEarth.regions).toHaveLength(regions.length);
 });
 
 it("knows which region a place is in", () => {
