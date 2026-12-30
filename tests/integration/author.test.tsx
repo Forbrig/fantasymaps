@@ -407,6 +407,23 @@ describe("an author", () => {
     );
   });
 
+  it("lets go of a name that was filled in, also when it is the only one there", async () => {
+    await openEditor({ step: "shapes", names: [name("Old Forest")] });
+    const label = await screen.findByRole("button", { name: "Old Forest", hidden: true });
+    expect(label).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(label);
+    expect(screen.getByLabelText("Name")).toHaveValue("");
+    expect(label).toHaveAttribute("aria-pressed", "false");
+    // It can be chosen again
+    fireEvent.click(label);
+    expect(screen.getByLabelText("Name")).toHaveValue("Old Forest");
+    fireEvent.click(label);
+    press("Yes, add it");
+    await waitFor(async () =>
+      expect((await loadMap("mine"))!.shapes[0]).toMatchObject({ kind: "forest", name: "" }),
+    );
+  });
+
   it("approves a whole round at once", async () => {
     await openEditor({ step: "shapes", names: [] });
     await heading("Is this a forest?");

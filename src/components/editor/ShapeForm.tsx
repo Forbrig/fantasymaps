@@ -62,18 +62,22 @@ export function ShapeDetails(props: Omit<ShapeFormProps, "others">) {
           </label>
         ))}
       </fieldset>
-      {nearby.some((name) => name !== shape.name) && (
+      {nearby.length > 0 && (
         <div className={styles.choices} role="group" aria-label="Names written here">
-          {nearby.map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={name === shape.name}
-              onClick={() => onChange({ name })}
-            >
-              {name}
-            </button>
-          ))}
+          {nearby.map((name) => {
+            const isChosen = name === shape.name;
+            return (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={isChosen}
+                // Pressing it again lets go of it, because it can also be none of them
+                onClick={() => onChange({ name: isChosen ? "" : name })}
+              >
+                {name}
+              </button>
+            );
+          })}
         </div>
       )}
     </>
