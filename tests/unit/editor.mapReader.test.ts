@@ -94,3 +94,45 @@ it("finds shapes on a faded picture as if it wasn't faded", async () => {
   expect(found.seen.slice(0, 4)).toEqual([0, 0, 0, 255]);
   expect(found.seen.slice(-4)).toEqual([255, 255, 255, 255]);
 });
+
+describe("tracing what is inside a box", () => {
+  /** Four guesses, each a square that starts in the corner of what the model sees */
+  const guesses = (sizes: number[], scores: number[]) => ({
+    masks: Float32Array.from({ length: 4 * 256 * 256 }, (_, i) => {
+      const [guess, at] = [Math.floor(i / 65536), i % 65536];
+      return at % 256 < sizes[guess] && at / 256 < sizes[guess] ? 1 : -1;
+    }),
+    scores,
+  });
+  const box = { x: 350, y: 175, width: 200, height: 100 };
+  const reader = () => new MapReader(new Blob(), 1400, 700);
+  beforeEach(() => {
+    found.asked = [];
+    found.guesses = guesses([40, 20, 60, 100], [0.9, 0.5, 0.6, 0.7]);
+  });
+
+  it("gives the model the corners, and starts with the guess it is most sure of", async () => {
+    const traced = await reader().traceAt(box, [], () => {});
+    const scale = 1024 / 1400;
+    expect(found.asked).toEqual([
+      ["box", "map", ...[350, 175, 550, 275].map((v) => v * scale)],
+    ]);
+    // The first guess is made for boxes. A press never uses it.
+    expect(traced!.sizes).toHaveLength(4);
+    expect(traced!.best).toBe(traced!.sizes[1]);
+    const pressed = await reader().traceAt([450, 225], [], () => {});
+    expect(pressed!.sizes).toHaveLength(3);
+  });
+
+  it("looks closer once, with some room around the box", async () => {
+    const closer = await reader().traceCloser(box, 0, [], [], () => {});
+    expect(closer!.looks).toBe(1);
+    const [name, view, left, top, right, bottom] = found.asked[0] as [string, string, ...number[]];
+    expect([name, view]).toEqual(["box", "closeUp"]);
+    // In the middle of the picture, and most of its width
+    expect(left + right).toBeCloseTo(1024);
+    expect(top + bottom).toBeCloseTo(1024);
+    expect((right - left) / 1024).toBeCloseTo(1 / 1.7);
+    expect(await reader().traceCloser(box, 1, [], [], () => {})).toBeNull();
+  });
+});

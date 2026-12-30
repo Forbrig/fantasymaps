@@ -4,13 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useWork } from "@/hooks/useWork";
 import {
+  type Box,
   isInside,
   labelPoint,
   outlineArea,
   outlineBox,
   outlinePath,
 } from "@/lib/editor/geometry";
-import { BATCH, type Suggestion, type Traced } from "@/lib/editor/mapReader";
+import { BATCH, type Place, type Suggestion, type Traced } from "@/lib/editor/mapReader";
 import { useEditorStore } from "@/lib/stores/editorStore";
 import {
   type EditorMap,
@@ -29,9 +30,9 @@ import { TraceChoice } from "./TraceChoice";
 import { Working } from "./Working";
 import styles from "./editor.module.scss";
 
-/** A place that the author pressed, and what came out of it */
+/** A place that the author pressed or drew a box around, and what came out of it */
 interface Trace {
-  point: Point;
+  place: Place;
   sizes: Outline[];
   /** How many closer looks there were */
   looks: number;
@@ -82,6 +83,8 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
   const [at, setAt] = useState(0);
   const [past, setPast] = useState<Past[]>([]);
   const [edge, setEdge] = useState<Edge | null>(null);
+  /** The author is drawing a box around a place */
+  const [isBoxing, setIsBoxing] = useState(false);
   /** The shape under the mouse, on the map or in the list */
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [shownId, setShownId] = useState<string | null>(null);
@@ -161,26 +164,44 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
       .filter((s) => isInside(point, s.outline))
       .sort((a, b) => outlineArea(a.outline) - outlineArea(b.outline));
     if (existing) return setDraft({ ...existing, from: "map" });
+    await traceNew(point, "This spot could not be traced.");
+  };
 
-    const traced = await run(
-      (onStatus) => reader.traceAt(point, names, onStatus),
-      "This spot could not be traced.",
-    );
+  const traceNew = async (place: Place, whenItFails: string) => {
+    const traced = await run(async (onStatus) => {
+      const found = await reader.traceAt(place, names, onStatus);
+      if (!found) throw new Error("The AI found nothing at this place");
+      return found;
+    }, whenItFails);
     if (!traced) return;
     const { sizes, best } = traced;
+    setIsBoxing(false);
+    setRound(null);
     setDraft({
       ...reader.describe(best, { ...map, names }),
       from: "press",
-      trace: { point, sizes, looks: 0, before: [] },
+      trace: { place, sizes, looks: 0, before: [] },
     });
   };
 
-  /** Traces the pressed place again, from closer by */
+  const startBox = () => {
+    cancel();
+    setShownId(null);
+    setIsBoxing(true);
+  };
+  const stopBox = () => {
+    cancel();
+    setIsBoxing(false);
+  };
+  const traceBox = (box: Box) =>
+    traceNew(box, "Nothing could be traced in this box. Try another one.");
+
+  /** Traces the place again, from closer by */
   const tryAgain = async (old: ShapeDraft, trace: Trace) => {
     const seen = [...trace.before.map(({ outline }) => outline), old.outline];
     const traced = await run<(Traced & { looks: number }) | null>(
       (onStatus) =>
-        reader.traceCloser(trace.point, trace.looks, seen, names, onStatus),
+        reader.traceCloser(trace.place, trace.looks, seen, names, onStatus),
       "This place could not be traced again.",
     );
     // Cancelled or failed, so the shape stays as it was
@@ -196,7 +217,7 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
         : { ...old, outline: best }),
       from: "press",
       trace: {
-        point: trace.point,
+        place: trace.place,
         sizes,
         looks,
         before: [...trace.before, { outline: old.outline, sizes: trace.sizes }],
@@ -341,6 +362,24 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
         </div>
       </>
     );
+  } else if (isBoxing) {
+    title = "Draw a box";
+    panel = (
+      <>
+        <p className={styles.note}>
+          Draw a box around the whole place on the map. The AI traces what is
+          inside it.
+        </p>
+        <p className={styles.hint}>
+          Zoom in when the place is small. To move the map, hold the scroll wheel
+          and drag, or use two fingers.
+        </p>
+        {work && <Working work={work} />}
+        <div className={styles.actions}>
+          <Button onClick={stopBox}>Cancel</Button>
+        </div>
+      </>
+    );
   } else {
     title =
       shapes.length === 1
@@ -351,8 +390,8 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
         {work && <Working work={work} />}
         <p className={styles.note}>
           {round?.length === 0
-            ? "Nothing else was found. Press a place on the map to add it yourself."
-            : "Look for more, or press a place on the map to add or change it."}
+            ? "Nothing else was found. Draw a box around a place to add it yourself, or press it on the map."
+            : "Look for more, or draw a box around a place to add it. You can also press a place to add or change it."}
         </p>
         {past.length > 0 && round && (
           <Button look="quiet" onClick={goBack}>
@@ -377,6 +416,7 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
           <Button look="primary" onClick={() => void update({ step: "finish" })}>
             Go to Finish
           </Button>
+          <Button onClick={startBox}>Draw a box</Button>
           <Button look="quiet" onClick={drawByHand}>
             Draw one by hand
           </Button>
@@ -388,7 +428,7 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
   const shown = shapes.find((s) => s.id === shownId)?.outline;
   const current = edge ? edge.outline : draft?.outline;
   const area = shown ?? draft?.outline;
-  const isListOpen = !draft && !edge && !isBusy;
+  const isListOpen = !draft && !edge && !isBoxing && !isBusy;
   const hovered = isListOpen
     ? shapes.find((s) => s.id === hoveredId)
     : undefined;
@@ -423,8 +463,8 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
         )
       }
       stage={{
-        // While painting, only the author moves the view
-        focus: edge ? undefined : focus,
+        // While drawing, only the author moves the view
+        focus: edge || isBoxing ? undefined : focus,
         spotlight: shown,
         label: hovered && {
           text: hovered.name || SHAPE_KINDS[hovered.kind],
@@ -441,8 +481,9 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
               before: [...edge.before, edge.outline],
             }),
         },
+        onBox: isBoxing && !isBusy ? (box) => void traceBox(box) : undefined,
         onPress: (point) => {
-          if (!isBusy && !draft) void press(point);
+          if (!isBusy && !isBoxing && !draft) void press(point);
         },
         children: (
           <>

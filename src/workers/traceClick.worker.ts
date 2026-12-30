@@ -3,7 +3,7 @@ import { reportProgress, serve } from "./rpc";
 
 /**
  * Runs MobileSAM, a small version of Segment Anything. It looks at a picture
- * once, and then says which area belongs to a clicked point.
+ * once, and then says which area belongs to a clicked point, or to a box.
  */
 const FILES = { "trace-look.bin": 27976321, "trace-click.bin": 16754860 };
 const SIZE = 1024;
@@ -22,6 +22,19 @@ export interface ClickResult {
   masks: Float32Array;
   /** How sure it is about each guess, from 0 to 1 */
   scores: number[];
+}
+
+/** `labels` says what each point is, in the way the model knows them */
+async function guess(view: View, coords: number[], labels: number[]): Promise<ClickResult> {
+  const { masks, scores } = await clicker.run({
+    emb: seen[view]!,
+    coords: new onnx.Tensor("float32", coords, [1, labels.length, 2]),
+    labels: new onnx.Tensor("float32", labels, [1, labels.length]),
+  });
+  return {
+    masks: masks.data as Float32Array,
+    scores: Array.from(scores.data as Float32Array),
+  };
 }
 
 const actions = {
@@ -45,18 +58,10 @@ const actions = {
     const data = (await emb.getData()) as Float32Array;
     seen[view] = new onnx.Tensor("float32", data, [1, 256, 64, 64]);
   },
-  async click(view: View, x: number, y: number): Promise<ClickResult> {
-    const { masks, scores } = await clicker.run({
-      emb: seen[view]!,
-      // The second point only says that there are no more points
-      coords: new onnx.Tensor("float32", [x, y, 0, 0], [1, 2, 2]),
-      labels: new onnx.Tensor("float32", [1, -1], [1, 2]),
-    });
-    return {
-      masks: masks.data as Float32Array,
-      scores: Array.from(scores.data as Float32Array),
-    };
-  },
+  // The second point only says that there are no more points
+  click: (view: View, x: number, y: number) => guess(view, [x, y, 0, 0], [1, -1]),
+  box: (view: View, left: number, top: number, right: number, bottom: number) =>
+    guess(view, [left, top, right, bottom], [2, 3]),
 };
 export type TraceActions = typeof actions;
 

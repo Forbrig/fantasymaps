@@ -57,9 +57,11 @@ It looks twice:
 1. **The whole map**, 1400 pixels wide.
 2. **The empty parts**, 2100 pixels wide: smaller forests and mountains, and mountains that stand alone, such as Erebor.
 
-Then it says that nothing else was found. The author can still press a place to trace it, or paint it with the brush.
+Then it says that nothing else was found. The author can still draw a box around a place, press it, or paint it with the brush.
 
 When the author presses a place, MobileSAM makes up to three guesses: small, medium and large. The app starts with the one the model is most sure of. "Try again" shows the model an enlarged part of the map around that spot, first a quarter of the map and then half of it (`traceCloser`), and skips a result that is the same as before. "Go back" returns to the shape before the last try.
+
+A box works better than a press, because it also says how big the place is. MobileSAM gets the corners of the box and makes up to four guesses. "Try again" then looks at the box enlarged, with some room around it. A box can be drawn on top of another shape, for a forest inside a region. When nothing is found, or after a cancel, the author can draw another box right away.
 
 The brush changes a shape only where it touches it (`combine.ts`). All other points stay exactly where they were, so painting in one place never makes an edge worse somewhere else.
 
@@ -153,6 +155,10 @@ Still wrong on the painted map: rivers are left out, some pale water is missed, 
 ## Tried and decided
 
 - **A third search for "any other marks"** was removed. On both test maps it found only things it couldn't name.
+- **Looking for missed shapes where a name says there is one** was tested on three maps, and left out. On the painted Westeros, 13 names had no shape under them, and all 13 were rivers or branches of them. Adding what the app traced there took the score from 96 to 83. On the ink Westeros no name helped. On Middle-earth with names, two mountains were found again (78 to 79), but only after their names were marked as mountains by hand. Most of the missed places there have no name near them.
+- **Evening out the light and color of a picture** (29 December 2026): the test maps were also faded, darkened and given a warm tint, because real maps come like that. Over those nine pictures the average score went from 66 to 84. The painted Westeros with a warm tint went from 0 to 65, but its forests are still mostly missed. At first every picture was evened out, and Middle-earth with names lost 3 points. Now pictures with enough light are left alone, and the normal maps score the same as before. Stains and uneven light were not tested. A painted map in one color, such as sepia, can't be read: it scores 1.
+- **Drawing a box around a place** (29 December 2026): measured with the app's own code on 90 marked places. On average the traced shape covers the real place for 30 out of 100 when pressed, 69 with a box, and 73 with the better one of the box and "Try again". A plain oval in the box already gets 61, so the AI model adds 8 to that. The boxes were up to 8% off, like a box drawn by hand. Pressing stays, because it is quicker for a place with a clear edge.
+- **Other ideas that didn't help** (29 December 2026): tracing the found shapes again with a box around each (the same or up to 4 lower, and 1 higher on one map), searching for more of the same texture (the same or lower), searching at a smaller or bigger size (lower on every map), wiping the letters before tracing a pressed place (hardly any difference), and tracing a pressed or boxed place by its color (better than pressing on the painted map only, and no better than a box).
 - **Tracing every edge again from close by** was tested on 75 shapes. 19 got better, 34 stayed the same, and nearly all of the other 22 got worse. The good ones cover at least 60% of the same area as the first edge, so the app could keep only those. Not built yet.
 - **A "try again" button for the edges of suggestions** was left out. The same shape gives the same edge every time, and the brush is there for the rest. A place that the author pressed does have one, because looking closer gives a new shape there.
 - **Which guess to start with** when the author presses a place was measured on 23 marked places (0 to 100, how well it covers the real place):

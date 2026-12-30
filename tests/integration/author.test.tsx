@@ -70,6 +70,14 @@ const drag = (element: HTMLElement, by: number) => {
   fireEvent.pointerMove(element, { pointerId: 1, clientX: 100 + by, clientY: 100 });
   fireEvent.pointerUp(element, { pointerId: 1, clientX: 100 + by, clientY: 100 });
 };
+/** Draws a box of 200 by 200 on the map */
+const drawSquare = () => {
+  const stage = screen.getByTestId("map-stage");
+  stage.setPointerCapture = () => {};
+  fireEvent.pointerDown(stage, { pointerId: 1, clientX: 5, clientY: 5 });
+  fireEvent.pointerMove(stage, { pointerId: 1, clientX: 15, clientY: 15 });
+  fireEvent.pointerUp(stage, { pointerId: 1, clientX: 15, clientY: 15 });
+};
 const heading = (text: string) => screen.findByRole("heading", { name: text });
 const saved = async () => (await loadMap("mine"))!;
 
@@ -434,6 +442,70 @@ describe("an author", () => {
       press("Cancel");
       expect(button("Large")).toHaveAttribute("aria-pressed", "true");
       expect(button("Try again")).toBeEnabled();
+    });
+  });
+
+  describe("drawing a box around a place", () => {
+    const [found, closer] = [square(110, 110, 150), square(120, 120, 120)];
+    const region = { id: "r", kind: "region" as const, name: "The North", outline: square(0, 0, 600) };
+    const start = async () => {
+      reader.traceAt.mockResolvedValue({ sizes: [found], best: found });
+      reader.describe.mockImplementation((outline: Outline) => ({ kind: "forest", name: "", outline }));
+      await openEditor({ step: "shapes", names: [], shapes: [region] });
+      press("Draw a box");
+      expect(screen.getByText(/Draw a box around the whole place/)).toBeVisible();
+    };
+    const drawBox = () => drag(screen.getByTestId("map-stage"), 10);
+
+    it("traces the place inside, also on top of another shape", async () => {
+      await start();
+      // Dragged sideways only, so it is flat: a press or a line is no box
+      drawBox();
+      expect(reader.traceAt).not.toHaveBeenCalled();
+      drawSquare();
+      await heading("This shape");
+      expect(reader.traceAt.mock.lastCall![0]).toMatchObject({ width: 200, height: 200 });
+      press("Add it");
+      await waitFor(async () =>
+        expect((await saved()).shapes).toMatchObject([{ id: "r" }, { kind: "forest", outline: found }]),
+      );
+      // Dragging moves the map again
+      expect(button("Draw a box")).toBeEnabled();
+    });
+
+    it("tries again with the same box", async () => {
+      await start();
+      drawSquare();
+      await heading("This shape");
+      reader.traceCloser.mockResolvedValue({ sizes: [closer], best: closer, looks: 1 });
+      press("Try again");
+      await screen.findByRole("button", { name: "Go back" });
+      expect(reader.traceCloser.mock.lastCall![0]).toEqual(reader.traceAt.mock.lastCall![0]);
+    });
+
+    it("lets them draw another box when nothing was found, or after a cancel", async () => {
+      await start();
+      reader.traceAt.mockResolvedValueOnce(null);
+      vi.spyOn(console, "error").mockImplementationOnce(() => {});
+      drawSquare();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Nothing could be traced");
+      reader.traceAt.mockImplementationOnce((...args) => {
+        args.at(-1)("Looking at the map");
+        return new Promise(() => {});
+      });
+      drawSquare();
+      await screen.findByText("Looking at the map");
+      press("Cancel");
+      drawSquare();
+      await heading("This shape");
+    });
+
+    it("can be left without drawing", async () => {
+      await start();
+      press("Cancel");
+      await heading("1 shape on the map");
+      drawSquare();
+      expect(reader.traceAt).not.toHaveBeenCalled();
     });
   });
 

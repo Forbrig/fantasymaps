@@ -36,6 +36,11 @@ export function boxOf(points: Point[]): Box {
 export const outlineBox = (outline: Outline) =>
   boxOf(outline.flatMap(([border]) => border));
 
+export const middleOf = ({ x, y, width, height }: Box): Point => [
+  x + width / 2,
+  y + height / 2,
+];
+
 const middle = ([ax, ay]: Point, [bx, by]: Point): Point => [
   (ax + bx) / 2,
   (ay + by) / 2,

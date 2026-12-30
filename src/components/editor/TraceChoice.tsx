@@ -16,7 +16,7 @@ interface TraceChoiceProps {
   onGoBack: () => void;
 }
 
-/** TraceChoice — what to do when the AI traced a pressed place wrong. */
+/** TraceChoice — what to do when the AI traced a place wrong. */
 export function TraceChoice(props: TraceChoiceProps) {
   const { sizes, current, before, isDone, error } = props;
   return (
