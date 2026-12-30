@@ -15,11 +15,31 @@ The work happens in the browser, in web workers, so the page doesn't freeze. `sr
 
 ### 1. Names
 
-PP-OCR reads the names. Names that were hard to read are shown to the author first. A picture without names skips this step.
+PP-OCR reads the names. A picture without names skips this step.
+
+The names come in groups, such as cities, seas and forests, sorted by how they are written on the map. Names that were hard to read are on top, in a red box. The author can move a whole group at once ("All 83 names are: Cities"), remove a group that isn't names at all, or press the eye next to a name to move only that one. Undo brings everything back. Pointing at a group lights its names up on the map, and pressing a name on the map opens its group.
 
 Sometimes two names are read as one, or half of another name comes along. The author can then drag the edges of the box around a name, move the whole box, or turn it with the round arrow when the text is tilted. When they let go, only what is inside the box is read again (`readInside` in `readNames.worker.ts`), and Undo brings the old name back. If nothing can be read there, the text stays and the author types it.
 
 With "Add a missing name" the author draws a box around a name, and only what is inside it is read. When there is one line of text in the box, the box is fitted around that line, also when the text is tilted. If nothing can be read, the box stays where it was drawn. The author can change it, which reads it again, or type the name.
+
+The circle next to a city can be read as the letter O. In "OWhite Harbor" it is stuck to the name, which no real word is, so it always goes (`withoutCircle` in `names.ts`). In "O Rosby" it only goes when the picture has a circle at that end, because "O" can be a word, as in the Portuguese "O Condado". A circle is as wide as it is high, and the letter O is narrower. Names that the author typed are never changed. Maps from before this are fixed when they are opened in the editor. On the painted Westeros this fixes 29 of 30 names.
+
+Mapmakers write different things in different ways, and the app uses that. `nameStyle.ts` measures the letters of each name: their color, their height, and whether they lean over. `nameKinds.ts` then says what the name is, and gives it a rank from 1 (shows first) to 6:
+
+| Lettering | What it is | Rank |
+| --- | --- | --- |
+| More than 2.5 times the usual height | Continent | 1 |
+| More than 1.65 times | Kingdom | 2 |
+| A bit bigger than usual | City | 3 |
+| Blue | Water. Small names, mostly rivers, get 5 | 3 |
+| Green | Forest | 4 |
+| Black and slanted | Area or island | 4 |
+| Words like "Mountains", "Hills" or "Mount", on a kingdom, an area or an unsorted name | Mountains. Big letters show earlier | 4 |
+| Usual | Town | 5 |
+| White on a sign, with words like "road" | Road. Its name stays hidden until roads are drawn ([#39](https://github.com/Forbrig/fantasymaps/issues/39)) | 6 |
+
+Only a difference says something. When all names on a map look the same, only their size counts: big names are kingdoms, and the rest are "Other names". What the author chooses always goes first (`group` of a name). The first time something is moved or removed, the group of every name is written down (`keepGroups`), so removing the towns doesn't turn the cities into towns. The names of roads, cities and towns are never suggested for a shape, so mountains aren't called "Horn Hill" after a town. Maps from before this get their styles when they are opened in the editor.
 
 ### 2. Shapes
 

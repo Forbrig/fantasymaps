@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ButtonLink } from "@/components/ui/Button";
+import { useNameStyles } from "@/hooks/useNameStyles";
 import { usePictureUrl } from "@/hooks/usePictureUrl";
 import { MapReader } from "@/lib/editor/mapReader";
 import { useEditorStore } from "@/lib/stores/editorStore";
@@ -29,6 +30,8 @@ export function EditorPage() {
     setReader(newReader);
     return () => newReader.stop();
   }, [blob, width, height]);
+
+  useNameStyles(reader);
 
   if (map === null)
     return (

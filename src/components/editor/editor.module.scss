@@ -225,6 +225,17 @@
   stroke: var(--color-map-journey);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
+
+  &[data-lit] {
+    fill: var(--color-map-viewport);
+    fill-opacity: 0.35;
+    stroke: var(--color-map-viewport);
+    stroke-width: 3;
+  }
+
+  &[data-faint] {
+    opacity: 0.15;
+  }
 }
 
 .doubtfulName {

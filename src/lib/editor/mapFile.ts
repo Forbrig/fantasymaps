@@ -4,6 +4,7 @@ import {
   type MapName,
   type MapShape,
   type Outline,
+  NAME_GROUPS,
   SHAPE_KINDS,
 } from "@/types/editorMap";
 
@@ -120,11 +121,19 @@ const isRing = (v: unknown) => isListOf(v, isPoint, 3);
 const isArea = (v: unknown) => isListOf(v, isRing, 1);
 const isOutline = (v: unknown): v is Outline => isListOf(v, isArea);
 
+const isStyle = (v: unknown) =>
+  isObject(v) &&
+  ["dark", "blue", "green", "light"].includes(v.color as string) &&
+  isSize(v.size) &&
+  typeof v.isSlanted === "boolean";
+
 const isName = (v: unknown): v is MapName =>
   isObject(v) &&
   isText(v.id) &&
   isText(v.text) &&
-  [v.x, v.y, v.width, v.height, v.angle].every(isNumber);
+  [v.x, v.y, v.width, v.height, v.angle].every(isNumber) &&
+  (v.group === undefined || Object.hasOwn(NAME_GROUPS, v.group as string)) &&
+  (v.style == null || isStyle(v.style));
 
 const isShape = (v: unknown): v is MapShape =>
   isObject(v) &&

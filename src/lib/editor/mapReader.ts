@@ -16,7 +16,14 @@ import {
   outlineArea,
   outlineBox,
 } from "./geometry";
-import { looksCutOff, kindInName, likelyName, namesOn, niceCase } from "./names";
+import {
+  kindInName,
+  likelyName,
+  looksCutOff,
+  namesOn,
+  niceCase,
+  withoutCircle,
+} from "./names";
 import { isOpenSea, isSameTone } from "./openSea";
 import { maskOf, pictureOf, shareIn } from "./raster";
 import type { ReadText, TextBox } from "./textBoxes";
@@ -121,7 +128,9 @@ export class MapReader {
       onNames(names.map(toMapName));
     };
     const image = await this.copyImage();
-    return (await worker.call("read", [image], [image])).map(toMapName);
+    const names = (await worker.call("read", [image], [image])).map(toMapName);
+    // Reading takes long, so never lose the names over their style
+    return this.addStyles(names).catch(() => names);
   }
 
   /** Reads only what is inside a box. Null when there is no text in it. */
@@ -136,7 +145,29 @@ export class MapReader {
       [image, { x, y, width, height, angle }],
       [image],
     );
-    return found && toMapName(found);
+    if (!found) return null;
+    const name = toMapName(found);
+    return this.addStyles([name]).then(([styled]) => styled, () => name);
+  }
+
+  /** How each name is written, which tells what it is. The circle of a city is no part of it. */
+  async addStyles(names: MapName[]): Promise<MapName[]> {
+    if (!names.length) return names;
+    const { width, height } = this;
+    const pixels = pictureOf(await this.loadImage(), { width, height });
+    const boxes = names.map(({ x, y, width, height, angle }) => ({
+      x, y, width, height, angle,
+    }));
+    const looks = await this.startPatterns().call(
+      "lookAtNames",
+      [pixels, width, height, boxes],
+      [pixels.buffer],
+    );
+    return names.map((name, i) => {
+      const { style, circle } = looks[i];
+      const text = name.isFixed ? name.text : withoutCircle(name.text, circle);
+      return { ...name, text, style };
+    });
   }
 
   private startNamer(onStatus: OnStatus) {

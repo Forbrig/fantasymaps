@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import iconButton from "@/components/ui/IconButton.module.scss";
 import { useWork } from "@/hooks/useWork";
 import {
   type Box,
@@ -12,12 +11,19 @@ import {
   outlinePath,
 } from "@/lib/editor/geometry";
 import type { MapReader } from "@/lib/editor/mapReader";
+import { keepGroups, kindsOf } from "@/lib/editor/nameKinds";
 import type { TextBox } from "@/lib/editor/textBoxes";
 import { useEditorStore } from "@/lib/stores/editorStore";
-import type { EditorMap, MapName } from "@/types/editorMap";
+import {
+  type EditorMap,
+  type MapName,
+  NAME_GROUPS,
+  type NameGroup,
+} from "@/types/editorMap";
 import { EditorFrame } from "./EditorFrame";
-import { EyeButton } from "./EyeButton";
 import { NameBox } from "./NameBox";
+import { countNames, NameGroups, type OpenGroup } from "./NameGroups";
+import { groupOptions, NameRow, scrollHere } from "./NameRow";
 import { PictureCrop } from "./PictureCrop";
 import { Working } from "./Working";
 import styles from "./editor.module.scss";
@@ -29,10 +35,7 @@ export interface StepProps {
   reader: MapReader;
 }
 
-const scrollHere = (element: HTMLElement | null) =>
-  element?.scrollIntoView?.({ block: "center" });
-
-/** NamesStep — reads the names on the map, and lets the author check them. */
+/** NamesStep — reads the names on the map, and lets the author check them, group by group. */
 export function NamesStep({ map, picture, reader }: StepProps) {
   const update = useEditorStore((s) => s.update);
   const { work, isBusy, run, cancel } = useWork();
@@ -44,6 +47,9 @@ export function NamesStep({ map, picture, reader }: StepProps) {
   const [moved, setMoved] = useState<{ id: string; box: TextBox } | null>(null);
   /** A name being added: "draw" until the author drew a box around it */
   const [added, setAdded] = useState<MapName | "draw" | null>(null);
+  const [open, setOpen] = useState<OpenGroup | null>(null);
+  /** The group under the mouse in the list */
+  const [hovered, setHovered] = useState<OpenGroup | null>(null);
 
   const inPlace = (name: MapName) =>
     moved?.id === name.id ? { ...name, ...moved.box } : name;
@@ -93,6 +99,7 @@ export function NamesStep({ map, picture, reader }: StepProps) {
           ? box.angle + Math.PI
           : box.angle,
       text: read?.text ?? old.text,
+      style: read ? read.style : old.style,
       isFixed: old.isFixed || (!!read && !read.isDoubtful),
     });
     if (draft) return setAdded((now) => (now && now !== "draw" ? fix(now) : now));
@@ -109,10 +116,19 @@ export function NamesStep({ map, picture, reader }: StepProps) {
     update({
       names: names.map((n) => (n.id === id ? { ...n, text, isFixed: true } : n)),
     });
+  const moveTo = (group: NameGroup, moved: MapName[], what: string) =>
+    void update(
+      {
+        names: keepGroups(names).map((n) =>
+          moved.some(({ id }) => id === n.id) ? { ...n, group } : n,
+        ),
+      },
+      `Moved ${what} to ${NAME_GROUPS[group].many.toLowerCase()}`,
+    );
   const remove = ({ id, text }: MapName) => {
     show(null);
     void update(
-      { names: names.filter((n) => n.id !== id) },
+      { names: keepGroups(names).filter((n) => n.id !== id) },
       `Removed ${text || "a name"}`,
     );
   };
@@ -120,7 +136,7 @@ export function NamesStep({ map, picture, reader }: StepProps) {
   const goToShapes = (list: MapName[]) =>
     update({
       step: "shapes",
-      names: list
+      names: keepGroups(list)
         .filter((n) => n.text.trim())
         .map((n) => ({ ...n, text: n.text.trim(), isDoubtful: false })),
     });
@@ -142,9 +158,36 @@ export function NamesStep({ map, picture, reader }: StepProps) {
 
   const draft = added && added !== "draw" ? inPlace(added) : null;
   const shown = draft ?? names.find((n) => n.id === shownId);
-  const doubtful = names.filter((n) => n.isDoubtful);
-  const fine = names.filter((n) => !n.isDoubtful);
-  const left = doubtful.filter((n) => !n.isFixed).length;
+  const left = names.filter((n) => n.isDoubtful && !n.isFixed).length;
+  const kinds = kindsOf(names);
+  const isIn = (name: MapName, group: OpenGroup) =>
+    group === "check" ? !!name.isDoubtful : kinds.get(name.id)!.group === group;
+  const inside = open ? names.filter((n) => isIn(n, open)) : [];
+  const isListed = ({ id }: MapName) => inside.some((n) => n.id === id);
+  /** The group whose names stand out on the map */
+  const lit = inside.length ? open : hovered;
+  const showWholeMap = () => {
+    show(null);
+    setFocus({ x: 0, y: 0, width: map.width, height: map.height });
+  };
+  const openGroup = (group: OpenGroup | null) => {
+    showWholeMap();
+    setHovered(null);
+    setOpen(group);
+  };
+  const moveAll = (group: NameGroup | "") => {
+    const old = NAME_GROUPS[open as NameGroup].many.toLowerCase();
+    showWholeMap();
+    if (group) {
+      setOpen(group);
+      return moveTo(group, inside, old);
+    }
+    // The group stays open, so Undo shows it again
+    void update(
+      { names: keepGroups(names).filter((n) => !isListed(n)) },
+      `Removed all ${old}`,
+    );
+  };
 
   const boxHelp = work ? (
     <Working work={work} />
@@ -156,53 +199,6 @@ export function NamesStep({ map, picture, reader }: StepProps) {
       Drag the dots to resize it, and the round arrow to turn it. It is read
       again when you let go.
     </p>
-  );
-
-  const row = (name: MapName) => (
-    <li
-      key={name.id}
-      className={styles.row}
-      ref={shownId === name.id ? scrollHere : undefined}
-    >
-      <EyeButton
-        name={name.text || "this name"}
-        isOn={shownId === name.id}
-        onClick={() => show(shownId === name.id ? null : name)}
-      />
-      <div className={styles.rowText}>
-        <PictureCrop
-          picture={picture}
-          width={map.width}
-          height={map.height}
-          name={name}
-        />
-        <input
-          className={styles.input}
-          value={name.text}
-          aria-label="Name"
-          onChange={(event) => void change(name.id, event.target.value)}
-        />
-        {shownId === name.id && boxHelp}
-      </div>
-      <button
-        type="button"
-        className={iconButton.root}
-        aria-label={`Remove ${name.text}`}
-        title="Not a name"
-        onClick={() => remove(name)}
-      >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="2"
-          aria-hidden="true"
-        >
-          <path d="M6 6l12 12M18 6L6 18" />
-        </svg>
-      </button>
-    </li>
   );
 
   let title = "Check the names";
@@ -254,7 +250,9 @@ export function NamesStep({ map, picture, reader }: StepProps) {
             value={draft.text}
             // Without text the box may need a change first, and a phone would cover it with the keyboard
             autoFocus={!!draft.text}
-            onChange={(event) => setAdded({ ...draft, text: event.target.value })}
+            onChange={(event) =>
+              setAdded({ ...draft, text: event.target.value, isFixed: true })
+            }
           />
         </label>
         <div className={styles.actions}>
@@ -297,32 +295,89 @@ export function NamesStep({ map, picture, reader }: StepProps) {
         </div>
       </>
     );
-  } else {
+  } else if (open && inside.length) {
+    const isCheck = open === "check";
+    title = isCheck ? "Hard to read" : NAME_GROUPS[open].many;
     panel = (
-      <>
-        <p className={styles.note}>
-          {left
-            ? `${left} of ${names.length} names were hard to read. Compare them with the map.`
-            : `${names.length} names. Press one on the map to check it.`}
+      <Fragment key={open}>
+        {isCheck ? (
+          <p className={styles.note} ref={scrollHere}>
+            Compare each one with the map. Fix the text, or press the cross if it
+            isn&apos;t a name.
+          </p>
+        ) : (
+          <label className={styles.field} ref={scrollHere}>
+            <span>
+              {inside.length === 1 ? "The name is" : `All ${inside.length} names are`}
+            </span>
+            <select
+              className={styles.input}
+              value={open}
+              onChange={(event) => moveAll(event.target.value as NameGroup | "")}
+            >
+              {groupOptions("many")}
+              <option value="">
+                {inside.length === 1
+                  ? "Not a name, remove it"
+                  : "Not names, remove them all"}
+              </option>
+            </select>
+          </label>
+        )}
+        <ul className={styles.list}>
+          {inside.map((name) => (
+            <NameRow
+              key={name.id}
+              name={name}
+              group={kinds.get(name.id)!.group}
+              picture={picture}
+              width={map.width}
+              height={map.height}
+              isShown={shownId === name.id}
+              canMove={isCheck || shownId === name.id}
+              help={boxHelp}
+              onShow={() => show(shownId === name.id ? null : name)}
+              onRename={(text) => void change(name.id, text)}
+              onMove={(group) => {
+                // It leaves this list, unless it still has to be checked
+                if (!isCheck) showWholeMap();
+                moveTo(group, [name], name.text || "a name");
+              }}
+              onRemove={() => remove(name)}
+            />
+          ))}
+        </ul>
+        <div className={styles.actions}>
+          <Button look="primary" onClick={() => openGroup(null)}>
+            Back to all groups
+          </Button>
+        </div>
+      </Fragment>
+    );
+  } else {
+    const others = names.filter((n) => isIn(n, "other")).length;
+    panel = (
+      <Fragment key="groups">
+        <p className={styles.note} ref={scrollHere}>
+          {countNames(names.length)}
+          {others > names.length / 2
+            ? ". Their lettering looks much alike, so most of them are not sorted."
+            : ", sorted by how they are written on your map."}
         </p>
-        {doubtful.length > 0 && (
-          <ul className={styles.list}>{doubtful.map(row)}</ul>
-        )}
-        {fine.length > 0 && (
-          <details
-            className={styles.more}
-            open={fine.some((n) => n.id === shownId) || undefined}
-          >
-            <summary>
-              {fine.length} {fine.length === 1 ? "name was" : "names were"} easy to read
-            </summary>
-            <ul className={styles.list}>{fine.map(row)}</ul>
-          </details>
-        )}
+        <NameGroups
+          names={names}
+          kinds={kinds}
+          left={left}
+          picture={picture}
+          width={map.width}
+          height={map.height}
+          onOpen={openGroup}
+          onHover={setHovered}
+        />
         <div className={styles.actions}>
           <Button
             onClick={() => {
-              show(null);
+              openGroup(null);
               setAdded("draw");
             }}
           >
@@ -332,7 +387,7 @@ export function NamesStep({ map, picture, reader }: StepProps) {
             Confirm names
           </Button>
         </div>
-      </>
+      </Fragment>
     );
   }
 
@@ -350,7 +405,10 @@ export function NamesStep({ map, picture, reader }: StepProps) {
           if (added) return;
           // Pressing a name on the map shows it in the list
           const pressed = names.find((n) => isInside(point, nameOutline(n)));
-          show(pressed && pressed.id !== shownId ? pressed : null);
+          const next = pressed && pressed.id !== shownId ? pressed : null;
+          show(next);
+          if (next && !(open && isIn(next, open)))
+            setOpen(kinds.get(next.id)!.group);
         },
         onBox: added === "draw" && !isBusy ? (box) => void addIn(box) : undefined,
         cover:
@@ -374,6 +432,8 @@ export function NamesStep({ map, picture, reader }: StepProps) {
                 ? styles.doubtfulName
                 : styles.name
             }
+            data-lit={hovered && lit === hovered && isIn(name, lit) ? "" : undefined}
+            data-faint={lit && !isIn(name, lit) ? "" : undefined}
             d={outlinePath(nameOutline(name))}
           />
         )),

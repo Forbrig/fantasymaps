@@ -13,6 +13,31 @@ export const SHAPE_KINDS: Record<ShapeKind, string> = {
   region: "Region",
 };
 
+/** What a name can be: how to call it, and when it shows on the finished map */
+export const NAME_GROUPS = {
+  continent: { many: "Continents", one: "Continent", shown: "shown first" },
+  kingdom: { many: "Kingdoms", one: "Kingdom", shown: "shown first" },
+  city: { many: "Cities", one: "City", shown: "shown early" },
+  sea: { many: "Seas and bays", one: "Sea or bay", shown: "shown early" },
+  area: { many: "Areas and islands", one: "Area or island", shown: "shown a bit closer" },
+  forest: { many: "Forests", one: "Forest", shown: "shown a bit closer" },
+  mountains: { many: "Mountains", one: "Mountains", shown: "shown a bit closer" },
+  town: { many: "Towns", one: "Town", shown: "shown close up" },
+  river: { many: "Rivers", one: "River", shown: "shown close up" },
+  road: { many: "Roads", one: "Road", shown: "hidden until roads are drawn" },
+  other: { many: "Other names", one: "Something else", shown: "shown a bit closer" },
+};
+export type NameGroup = keyof typeof NAME_GROUPS;
+
+/** How a name is written on the picture */
+export interface NameStyle {
+  /** "light" is on something dark, such as a sign. On dark water it counts as "blue" */
+  color: "dark" | "blue" | "green" | "light";
+  /** Height of the letters in picture pixels */
+  size: number;
+  isSlanted: boolean;
+}
+
 /** A name written on the picture. The box is tilted when the text is */
 export interface MapName {
   id: string;
@@ -24,6 +49,10 @@ export interface MapName {
   height: number;
   /** Tilt in radians */
   angle: number;
+  /** null when it couldn't be read, and not there on maps from before it was */
+  style?: NameStyle | null;
+  /** What it is. Without it, the lettering decides */
+  group?: NameGroup;
   /** The reader wasn't sure, so a person should check it */
   isDoubtful?: boolean;
   /** The author has corrected it */

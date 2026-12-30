@@ -36,10 +36,23 @@ const map: EditorMap = {
 describe("toWorldMap", () => {
   const world = toWorldMap(map, "blob:picture");
 
-  it("makes a region of a named shape, and a place of any other name", () => {
+  it("makes an area of a named shape, and a place of any other name", () => {
     expect(world.places.map((p) => [p.name, p.category])).toEqual([
-      ["Mirkwood", "region"],
+      ["Mirkwood", "forest"],
       ["Bree", "landmark"],
+    ]);
+  });
+
+  it("follows the group that the author chose for a name", () => {
+    const [bree, mirkwood] = map.names!;
+    const sorted = toWorldMap(
+      { ...map, names: [{ ...bree, group: "city" }, { ...mirkwood, group: "kingdom" }] },
+      "",
+    );
+    // The shape says that Mirkwood is a forest, and its name how early it shows
+    expect(sorted.places.map((p) => [p.name, p.category, p.rank])).toEqual([
+      ["Mirkwood", "forest", 2],
+      ["Bree", "city", 3],
     ]);
   });
 

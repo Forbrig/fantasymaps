@@ -11,7 +11,7 @@ const map: EditorMap = {
   width: 1000,
   height: 1500,
   step: "shapes",
-  names: [{ id: "n", text: "Bree", x: 1, y: 2, width: 3, height: 4, angle: 0.1, isDoubtful: true }],
+  names: [{ id: "n", text: "Bree", x: 1, y: 2, width: 3, height: 4, angle: 0.1, isDoubtful: true, group: "city", style: { color: "blue", size: 9.5, isSlanted: true } }],
   shapes: [
     { id: "s", kind: "forest", name: "Wood", outline: [[[[0, 0], [9, 0], [9, 9], [0, 0]]]] },
   ],
@@ -60,6 +60,8 @@ describe("a map file", () => {
     ["an empty value", async () => new Blob(["null"])],
     ["broken shapes", () => fileWith({ shapes: [{ kind: "castle" }] })],
     ["a shape without an outline", () => fileWith({ shapes: [{ ...map.shapes[0], outline: [] }] })],
+    ["an unknown group of names", () => fileWith({ names: [{ ...map.names![0], group: "toString" }] })],
+    ["a broken lettering style", () => fileWith({ names: [{ ...map.names![0], style: { color: "pink" } }] })],
     ["broken names", () => fileWith({ names: [{ text: 5 }] })],
     ["no size", () => fileWith({ width: 0 })],
     ["a missing picture", () => fileWith({ picture: undefined })],

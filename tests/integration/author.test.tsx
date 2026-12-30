@@ -17,6 +17,7 @@ vi.mock("next/navigation", () => ({
 const reader = vi.hoisted(() => ({
   readNames: vi.fn(),
   readNameIn: vi.fn(),
+  addStyles: vi.fn(),
   suggest: vi.fn(),
   traceAt: vi.fn(),
   traceCloser: vi.fn(),
@@ -43,7 +44,7 @@ const square = (x: number, y: number, size = 100): Outline => [
   [[[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]]],
 ];
 const name = (text: string, isDoubtful = false): MapName => ({
-  id: text, text, x: 150, y: 150, width: 60, height: 20, angle: 0, isDoubtful,
+  id: text, text, x: 150, y: 150, width: 60, height: 20, angle: 0, style: null, isDoubtful,
 });
 const map: EditorMap = {
   id: "mine", title: "My map", book: "", picture: new Blob(["picture"]),
@@ -86,6 +87,9 @@ beforeEach(async () => {
   URL.createObjectURL = () => "blob:picture";
   URL.revokeObjectURL = () => {};
   reader.readNames.mockResolvedValue([name("Old Forest"), name("Bre", true)]);
+  reader.addStyles.mockImplementation(async (names: MapName[]) =>
+    names.map((n) => ({ ...n, style: null })),
+  );
   reader.suggest.mockResolvedValue(suggestions);
   const { MapReader } = await import("@/lib/editor/mapReader");
   vi.mocked(MapReader).mockImplementation(function () {
@@ -95,12 +99,35 @@ beforeEach(async () => {
 });
 
 describe("an author", () => {
+  it("gets the lettering of an older map read, without touching anything else", async () => {
+    const { style: _, ...old } = name("Old Forest");
+    const style = { color: "green" as const, size: 9, isSlanted: true };
+    reader.addStyles.mockResolvedValue([{ ...old, style }]);
+    await openEditor({ step: "shapes", names: [old], skipped: [square(0, 0)] });
+    await waitFor(async () => expect((await saved()).names).toEqual([{ ...old, style }]));
+    expect(reader.addStyles).toHaveBeenCalledTimes(1);
+  });
+
+  it("loses the circle of a city from names that were read before, but only looks once", async () => {
+    const typed = { ...name("O Condado"), id: "typed", isFixed: true };
+    reader.addStyles.mockImplementation(async (names: MapName[]) =>
+      names.map((n) => (n.text === "O Rosby" ? { ...n, text: "Rosby" } : n)),
+    );
+    await openEditor({ names: [name("O Rosby"), name("O Meio"), name("Bree"), typed] });
+    await waitFor(async () =>
+      expect((await saved()).names!.map(({ text }) => text)).toEqual(["Rosby", "O Meio", "Bree", "O Condado"]),
+    );
+    expect(reader.addStyles.mock.calls.map(([names]) => names.length)).toEqual([2]);
+  });
+
   it("goes from a drawing to a finished map", async () => {
     await openEditor();
 
     await heading("Check the names");
-    expect(screen.getByText(/1 of 2 names were hard to read/)).toBeVisible();
+    press(/1 was hard to read/);
     fireEvent.change(screen.getByDisplayValue("Bre"), { target: { value: "Bree" } });
+    press("Back to all groups");
+    expect(screen.queryByText(/hard to read/)).toBeNull();
     press("Confirm names");
 
     await heading("Is this a forest?");
@@ -137,6 +164,7 @@ describe("an author", () => {
 
   it("brings back a name that was removed by mistake", async () => {
     await openEditor({ names: [name("Bree", true)] });
+    press(/Other names/);
     press("Remove Bree");
     await heading("No names on this map");
     press("Undo");
@@ -148,6 +176,7 @@ describe("an author", () => {
     const both = { ...name("The Eyrie The Vale", true), width: 200 };
     reader.readNameIn.mockResolvedValue({ ...name("The Eyrie"), id: "new" });
     await openEditor({ names: [both] });
+    press(/1 was hard to read/);
     press("Show The Eyrie The Vale on the map");
     drag(screen.getByTitle("Move the right edge"), -5);
 
@@ -169,11 +198,95 @@ describe("an author", () => {
   it("keeps the text when nothing can be read in the new box", async () => {
     reader.readNameIn.mockResolvedValue(null);
     await openEditor({ names: [name("Bree", true)] });
+    press(/1 was hard to read/);
     press("Show Bree on the map");
     drag(screen.getByTitle("Move the box"), 5);
     expect(await screen.findByText(/Nothing could be read in this box/)).toBeVisible();
     expect(screen.getByDisplayValue("Bree")).toBeVisible();
     expect((await saved()).names).toMatchObject([{ x: 250, text: "Bree" }]);
+  });
+
+  describe("sorting the names", () => {
+    const written = (text: string, size: number, isSlanted = false, more = {}): MapName => ({
+      ...name(text), style: { color: "dark", size, isSlanted }, ...more,
+    });
+    const towns = ["Rosby", "Uplands", "Karhold", "Pinkmaiden"].map((text) => written(text, 10));
+    const names = [
+      ...towns, written("Winterfell", 14), written("The Neck", 9, true, { x: 700, y: 500 }),
+    ];
+    const groupOf = async (text: string) => (await saved()).names!.find((n) => n.text === text)?.group;
+    const choose = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+    it("shows them in groups, by how they are written", async () => {
+      await openEditor({ names });
+      expect(screen.getByText(/^6 names, sorted by how they are written/)).toBeVisible();
+      expect(button(/Towns/)).toHaveTextContent("4 names, shown close up");
+      expect(button(/Cities/)).toHaveTextContent("1 name, shown early");
+      expect(screen.queryByRole("button", { name: /Roads/ })).toBeNull();
+      press(/Cities/);
+      await heading("Cities");
+      expect(screen.getByDisplayValue("Winterfell")).toBeVisible();
+      expect(screen.queryByDisplayValue("Rosby")).toBeNull();
+      press("Back to all groups");
+      await heading("Check the names");
+    });
+
+    it("moves a whole group at once, and back", async () => {
+      await openEditor({ names });
+      press(/Towns/);
+      choose("All 4 names are", "city");
+      await heading("Cities");
+      expect(screen.getByLabelText("All 5 names are")).toHaveValue("city");
+      await waitFor(async () => expect(await groupOf("Rosby")).toBe("city"));
+      press("Undo");
+      expect(await screen.findByLabelText("The name is")).toBeVisible();
+      await waitFor(async () => expect(await groupOf("Rosby")).toBeUndefined());
+    });
+
+    it("removes a group of things that are no names, and the others stay where they are", async () => {
+      await openEditor({ names });
+      press(/Towns/);
+      choose("All 4 names are", "");
+      await heading("Check the names");
+      expect(button(/Cities/)).toHaveTextContent("1 name");
+      await waitFor(async () => expect((await saved()).names).toHaveLength(2));
+      press("Undo");
+      expect(await screen.findByDisplayValue("Rosby")).toBeVisible();
+    });
+
+    it("moves one name, and goes back when the group is empty", async () => {
+      await openEditor({ names });
+      press(/Cities/);
+      expect(screen.queryByLabelText("What Winterfell is")).toBeNull();
+      press("Show Winterfell on the map");
+      choose("What Winterfell is", "kingdom");
+      await heading("Check the names");
+      expect(button(/Kingdoms/)).toHaveTextContent("1 name");
+      expect(screen.getByRole("status")).toHaveTextContent("Moved Winterfell to kingdoms");
+      await waitFor(async () => expect(await groupOf("Winterfell")).toBe("kingdom"));
+    });
+
+    it("opens the group of a name pressed on the map", async () => {
+      await openEditor({ names });
+      const stage = screen.getByTestId("map-stage");
+      stage.setPointerCapture = () => {};
+      // 1 pixel is 20 on the map, counted from its middle at 500, 350
+      fireEvent.pointerDown(stage, { pointerId: 1, clientX: 10, clientY: 7.5 });
+      fireEvent.pointerUp(stage, { pointerId: 1, clientX: 10, clientY: 7.5 });
+      await heading("Areas and islands");
+      expect(button("Show The Neck on the map")).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("sorts the hard ones while they are checked", async () => {
+      await openEditor({ names: [...names, { ...written("Oldtwn", 10), isDoubtful: true }] });
+      press(/1 was hard to read/);
+      await heading("Hard to read");
+      choose("What Oldtwn is", "city");
+      // It stays here, because its text still needs a look
+      expect(screen.getByDisplayValue("Oldtwn")).toBeVisible();
+      await waitFor(async () => expect(await groupOf("Oldtwn")).toBe("city"));
+    });
   });
 
   describe("adding a missing name", () => {
