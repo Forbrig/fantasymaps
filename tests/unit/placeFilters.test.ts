@@ -19,8 +19,8 @@ describe("place filters", () => {
   });
 
   it("combines filters", () => {
-    const next = toggleFilter(toggleFilter(all, "Regions"), "Rivers");
-    expect(activeFilters(next)).toEqual(["Regions", "Rivers"]);
+    const next = toggleFilter(toggleFilter(all, "Regions"), "Water");
+    expect(activeFilters(next)).toEqual(["Regions", "Water"]);
   });
 
   it("shows everything again when the last filter is turned off", () => {

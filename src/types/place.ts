@@ -15,7 +15,13 @@ export type PlaceCategory =
   | "dungeon"
   | "region"
   | "mountain"
-  | "river";
+  | "river"
+  | "water"
+  | "forest"
+  | "road";
+
+/** How early the name of a place shows: 1 is a continent, 6 the smallest */
+export type PlaceRank = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface Place {
   id: string;
@@ -23,6 +29,8 @@ export interface Place {
   lng: number;
   lat: number;
   category: PlaceCategory;
+  /** Without it, the category decides */
+  rank?: PlaceRank;
   loreSummary: string;
   loreBody: string;
   population?: number;
@@ -41,24 +49,31 @@ export const CATEGORY_LABELS: Record<PlaceCategory, string> = {
   region: "Region",
   mountain: "Mountain",
   river: "River",
+  water: "Water",
+  forest: "Forest",
+  road: "Road",
 };
 
-/**
- * Zoom threshold at which each category becomes visible.
- * Phase 2 issue #16: lower zoom = more zoomed out = fewer categories shown.
- * Higher zoom = more zoomed in = more detail visible.
- *
- * The picture always fills the screen, so the map starts between zoom 1 and 2
- * depending on the screen size, and goes up to 3.5 (set in Map.tsx).
- */
-export const CATEGORY_ZOOM_THRESHOLDS: Record<PlaceCategory, number> = {
-  region: 0,
-  landmark: 0,
-  city: 0,
-  mountain: 0,
-  river: 0,
-  town: 1.75,
-  ruin: 2.25,
-  village: 2.25,
-  dungeon: 2.25,
+/** Rank of a place that doesn't have its own */
+const CATEGORY_RANKS: Record<PlaceCategory, PlaceRank> = {
+  region: 2,
+  city: 3,
+  water: 3,
+  landmark: 4,
+  mountain: 4,
+  river: 4,
+  forest: 4,
+  town: 5,
+  ruin: 5,
+  dungeon: 5,
+  village: 6,
+  road: 6,
 };
+export const rankOf = ({ rank, category }: Place) =>
+  rank ?? CATEGORY_RANKS[category];
+
+const AREAS: PlaceCategory[] = [
+  "region", "water", "forest", "mountain", "river", "road",
+];
+/** Areas only have a name on the map. Other places also have a pin. */
+export const isArea = ({ category }: Place) => AREAS.includes(category);

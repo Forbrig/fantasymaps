@@ -8,6 +8,9 @@ import { PlaceMarker } from "@/components/Map/PlaceMarker";
 import { drawnStyle, isDrawn } from "@/lib/drawnMap";
 import { type StageView, sameViewOnMap } from "@/lib/editor/stageView";
 import { pictureMapStyle } from "@/lib/mapBounds";
+import { placesWithRoom } from "@/lib/placesWithRoom";
+import { ALL_CATEGORIES } from "@/lib/placeFilters";
+import { visiblePlaces } from "@/lib/visiblePlaces";
 import type { WorldMap } from "@/types/worldMap";
 import styles from "./MapStage.module.scss";
 
@@ -34,10 +37,11 @@ export function MapPreview({ worldMap, view }: MapPreviewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [width, height, JSON.stringify(drawing)],
   );
-  // On a phone there is only room for the big names
-  const isSmall = window.innerWidth <= 640;
-  const places = worldMap.places.filter(
-    (place) => !isSmall || place.category === "region",
+  const zoom = sameViewOnMap(view, worldMap, { width: 0, height: 0 }).zoom;
+  const places = useMemo(
+    () =>
+      placesWithRoom(visiblePlaces(worldMap.places, new Set(ALL_CATEGORIES)), zoom),
+    [worldMap.places, zoom],
   );
 
   return (
@@ -58,10 +62,11 @@ export function MapPreview({ worldMap, view }: MapPreviewProps) {
           onResize={(event) => measure(event.target.getContainer())}
         >
           {isLoaded && <MapSymbols worldMap={worldMap} />}
-          {places.map((place) => (
+          {places.map(({ place, look }) => (
             <PlaceMarker
               key={place.id}
               place={place}
+              look={look}
               isSelected={false}
               onOpen={nothing}
             />

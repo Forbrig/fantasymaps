@@ -31,7 +31,6 @@ export function usePlaceGroups(
   const groups = useMemo(() => {
     const places = visiblePlaces(
       allPlaces,
-      zoom,
       enabledCategories,
       selectedPlaceId,
     );

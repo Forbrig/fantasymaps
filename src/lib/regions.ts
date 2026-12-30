@@ -1,4 +1,4 @@
-import type { Place } from "@/types/place";
+import { isArea, type Place } from "@/types/place";
 import type { WorldMap } from "@/types/worldMap";
 
 /** Ray casting: a point is inside if a line from it crosses the border an odd number of times. */
@@ -19,7 +19,7 @@ function isInside(lng: number, lat: number, border: [number, number][]) {
 
 /** The place that a region border belongs to. */
 export const regionPlace = (map: WorldMap, name: string): Place | undefined =>
-  map.places.find((p) => p.category === "region" && p.name === name);
+  map.places.find((p) => isArea(p) && p.name === name);
 
 /** The region at a point of the map, if there is one. */
 export function regionAt(

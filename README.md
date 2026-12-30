@@ -14,7 +14,8 @@ Fantasy books often print a map near the cover, but it is hard to follow the sto
 
 - Search for a place by name and fly to it
 - Press a city, landmark or region to read about it
-- Show only cities, landmarks, regions, mountains or rivers
+- Show only cities, landmarks, regions, mountains, forests or water
+- See the most important names first, and more of them as you zoom in
 - Save bookmarks in your browser
 - Choose a map on the home screen, or start your own
 - Turn a drawing into a map: the names on it are read, seas, forests and mountains are found, and you approve or fix each one

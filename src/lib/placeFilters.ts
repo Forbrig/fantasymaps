@@ -1,6 +1,9 @@
 import type { PlaceCategory } from "@/types/place";
 
-/** Filter buttons on top of the map. Together they cover every category. */
+/**
+ * Filter buttons on top of the map. Together they cover every category, but
+ * roads: their names only make sense once the roads are on the map (#39).
+ */
 export const PLACE_FILTERS: {
   label: string;
   icon: PlaceCategory;
@@ -14,10 +17,11 @@ export const PLACE_FILTERS: {
   },
   { label: "Regions", icon: "region", categories: ["region"] },
   { label: "Mountains", icon: "mountain", categories: ["mountain"] },
-  { label: "Rivers", icon: "river", categories: ["river"] },
+  { label: "Forests", icon: "forest", categories: ["forest"] },
+  { label: "Water", icon: "water", categories: ["water", "river"] },
 ];
 
-const ALL_CATEGORIES = PLACE_FILTERS.flatMap((f) => f.categories);
+export const ALL_CATEGORIES = PLACE_FILTERS.flatMap((f) => f.categories);
 
 /** Labels of the active filters. None is active when everything is shown. */
 export function activeFilters(enabled: Set<PlaceCategory>): string[] {

@@ -10,8 +10,7 @@ import {
 } from "react-map-gl/maplibre";
 import type { MapLayerMouseEvent, MapRef } from "react-map-gl/maplibre";
 import { useFlyTo } from "@/hooks/useFlyTo";
-import { usePlaceGroups } from "@/hooks/usePlaceGroups";
-import type { Cluster } from "@/lib/clusterPlaces";
+import { useShownPlaces } from "@/hooks/useShownPlaces";
 import { drawnStyle, isDrawn } from "@/lib/drawnMap";
 import {
   FOCUS_ZOOM,
@@ -25,7 +24,6 @@ import { regionAt } from "@/lib/regions";
 import { useMapStore } from "@/lib/stores/mapStore";
 import { useUiStore } from "@/lib/stores/uiStore";
 import type { Place } from "@/types/place";
-import { ClusterBubble } from "./ClusterBubble";
 import { MapSymbols } from "./MapSymbols";
 import { MinimapControl } from "./controls/MinimapControl";
 import { PlaceMarker } from "./PlaceMarker";
@@ -45,7 +43,6 @@ export function Map() {
   const setOpenPanel = useUiStore((s) => s.setOpenPanel);
 
   const mapRef = useRef<MapRef>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null);
 
@@ -56,15 +53,11 @@ export function Map() {
   );
   const bounds = useMemo(() => mapBounds(worldMap), [worldMap]);
   useFlyTo(mapRef);
-  const { clusters, singlePlaces, refresh } = usePlaceGroups(
-    mapRef,
-    containerRef,
-    mapLoaded,
-  );
+  const places = useShownPlaces();
 
   // Pins would cover the names that are written on the picture
   const areNamesOnPicture = isPictureShown && worldMap.hasNamesOnPicture;
-  const selected = singlePlaces.filter((place) => place.id === selectedPlaceId);
+  const selected = places.filter(({ place }) => place.id === selectedPlaceId);
 
   const openPlace = (place: Place) => {
     selectPlace(place.id);
@@ -80,21 +73,10 @@ export function Map() {
     }
   };
 
-  // Zoom in until the places of the group fill the view
-  const openCluster = ({ places }: Cluster) => {
-    const lngs = places.map((p) => p.lng);
-    const lats = places.map((p) => p.lat);
-    mapRef.current?.fitBounds(
-      [
-        [Math.min(...lngs), Math.min(...lats)],
-        [Math.max(...lngs), Math.max(...lats)],
-      ],
-      { padding: 120, duration: 800 },
-    );
+  const regionUnder = ({ lng, lat }: { lng: number; lat: number }) => {
+    const region = regionAt(worldMap, lng, lat);
+    return region && enabledCategories.has(region.category) ? region : undefined;
   };
-
-  const regionUnder = ({ lng, lat }: { lng: number; lat: number }) =>
-    enabledCategories.has("region") ? regionAt(worldMap, lng, lat) : undefined;
 
   // Inside a region, open it. Anywhere else, close the panel.
   const handleMapClick = (event: MapLayerMouseEvent) => {
@@ -108,7 +90,7 @@ export function Map() {
   };
 
   return (
-    <div className={styles.container} ref={containerRef}>
+    <div className={styles.container}>
       <MapLibre
         ref={mapRef}
         initialViewState={{ longitude: 0, latitude: 0, zoom: 0 }}
@@ -136,7 +118,6 @@ export function Map() {
         }}
         onMove={(event) => {
           setZoom(event.viewState.zoom);
-          refresh();
         }}
       >
         <AttributionControl position="bottom-left" compact />
@@ -156,19 +137,13 @@ export function Map() {
           <MinimapControl mapRef={mapRef} />
         </div>
 
-        {(areNamesOnPicture ? selected : singlePlaces).map((place) => (
+        {(areNamesOnPicture ? selected : places).map(({ place, look }) => (
           <PlaceMarker
             key={place.id}
             place={place}
+            look={look}
             isSelected={place.id === selectedPlaceId}
             onOpen={openPlace}
-          />
-        ))}
-        {(areNamesOnPicture ? [] : clusters).map((cluster) => (
-          <ClusterBubble
-            key={cluster.places.map((p) => p.id).join()}
-            cluster={cluster}
-            onOpen={openCluster}
           />
         ))}
       </MapLibre>

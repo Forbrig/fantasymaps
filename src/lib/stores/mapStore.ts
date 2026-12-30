@@ -1,6 +1,7 @@
 /** mapStore — which map is open, what is selected on it and what is shown. */
 import { create } from "zustand";
 import { DEFAULT_MAP } from "@/data/maps";
+import { ALL_CATEGORIES } from "@/lib/placeFilters";
 import type { PlaceCategory } from "@/types/place";
 import type { WorldMap } from "@/types/worldMap";
 
@@ -54,10 +55,7 @@ export const useMapStore = create<MapState>((set) => ({
   selectedPlaceId: null,
   selectPlace: (id) => set({ selectedPlaceId: id }),
 
-  enabledCategories: new Set<PlaceCategory>([
-    "city", "town", "village", "landmark",
-    "ruin", "dungeon", "region", "mountain", "river",
-  ]),
+  enabledCategories: new Set(ALL_CATEGORIES),
   setEnabledCategories: (cats) => set({ enabledCategories: cats }),
 
   pendingFlyTo: null,

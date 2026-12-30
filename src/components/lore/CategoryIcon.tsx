@@ -14,6 +14,9 @@ const ICON_PATHS: Record<PlaceCategory, string> = {
   region: "M3 6l6-3 6 3 6-3v12l-6 3-6-3-6 3z",
   mountain: "M3 21l6-12 4 8 3-6 5 10z",
   river: "M3 21c4-3 6-7 6-12 0 5 2 9 6 12 4-3 6-7 6-12",
+  water: "M2 8c3-3 5-3 7 0s4 3 6 0 4-3 7 0M2 15c3-3 5-3 7 0s4 3 6 0 4-3 7 0",
+  forest: "M12 3l6 8h-3l4 6H5l4-6H6zM12 17v4",
+  road: "M8 3L4 21M16 3l4 18M12 4v3M12 11v3M12 18v3",
 };
 
 interface CategoryIconProps {

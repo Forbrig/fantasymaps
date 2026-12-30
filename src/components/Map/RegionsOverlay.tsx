@@ -52,9 +52,10 @@ export function RegionsOverlay({
     if (!map || !viewport.width) return [];
 
     return worldMap.regions.flatMap((region) => {
-      const id = regionPlace(worldMap, region.name)?.id;
+      const place = regionPlace(worldMap, region.name);
+      const id = place?.id;
       const isSelected = id === selectedPlaceId;
-      if (!isSelected && id !== hoveredRegionId && !showAll) return [];
+      if (!isSelected && id !== hoveredRegionId && !(showAll && place?.category === "region")) return [];
 
       const points = region.coordinates.map((lngLat) => {
         const { x, y } = map.project(lngLat);

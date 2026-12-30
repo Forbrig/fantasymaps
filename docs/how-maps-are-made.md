@@ -72,6 +72,7 @@ The finished map is drawn from its shapes and places. The picture is only shown 
 - `src/lib/drawnMap.ts` sets the colors and layers, and spreads the trees and mountains over their shapes. Trees stand in front of mountains.
 - `src/lib/waves.ts` draws the coast with soft corners, and two lines in the water.
 - The lines in the water go through the points that are equally far from the coast. Moving the coast sideways is simpler, but then the lines cross themselves in corners and bays, and look thicker there.
+- `src/lib/placesWithRoom.ts` decides which names show. The most important ones get their room first. A town without room keeps a small dot, and an area shows nothing. Zooming in makes room for more. The place that a reader opened always has its name. The preview in the editor follows the same rules.
 - The colors are the same in the light and the dark theme.
 
 ## Where maps are kept

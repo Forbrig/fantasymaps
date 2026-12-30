@@ -1,34 +1,13 @@
-.region {
-  padding: var(--space-xs) var(--space-sm);
-  font: var(--text-subtitle);
-  letter-spacing: 0.2em;
+.label {
   color: var(--color-map-label);
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
+  user-select: none;
   background: none;
   border: none;
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--color-map-label-outline);
-
-  &:hover,
-  &[aria-pressed="true"] {
-    color: var(--color-map-pin);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-map-pin);
-  }
-}
-
-.pin {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  cursor: pointer;
-  background: none;
-  border: none;
 
   &:focus-visible {
     outline: 2px solid var(--color-map-pin);
@@ -36,7 +15,43 @@
   }
 }
 
+.title,
+.name {
+  composes: label;
+
+  &:hover,
+  &[aria-pressed="true"] {
+    color: var(--color-map-pin);
+  }
+}
+
+.title {
+  padding: var(--space-xs) var(--space-sm);
+  font: var(--text-subtitle);
+  letter-spacing: 0.2em;
+}
+
+.name,
+.pin {
+  font: var(--text-map-label);
+  letter-spacing: var(--tracking-map-label);
+}
+
+.pin,
 .dot {
+  composes: label;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+// Bigger than it looks, so a finger can press it
+.dot {
+  padding: var(--space-xs);
+}
+
+.circle {
   flex-shrink: 0;
   width: 18px;
   height: 18px;
@@ -46,21 +61,16 @@
   box-shadow: 0 0 0 1.5px var(--black);
   transition: width 0.15s, height 0.15s, background 0.15s;
 
+  .dot > & {
+    width: 8px;
+    height: 8px;
+    border-width: 1px;
+    box-shadow: 0 0 0 1px var(--black);
+  }
+
   [aria-pressed="true"] > & {
     width: 24px;
     height: 24px;
     background: var(--color-map-pin-selected);
   }
-}
-
-.name {
-  font: var(--text-map-label);
-  letter-spacing: var(--tracking-map-label);
-  color: var(--color-map-label);
-  text-transform: uppercase;
-  white-space: nowrap;
-  pointer-events: none;
-  user-select: none;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 4px var(--color-map-label-outline);
 }
