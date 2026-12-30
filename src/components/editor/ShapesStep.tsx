@@ -397,18 +397,18 @@ export function ShapesStep({ map, picture, reader }: StepProps) {
     ? outlineBox(area)
     : round && { x: 0, y: 0, width: map.width, height: map.height };
   const hiddenId = draft?.from === "map" ? draft.id : null;
-  const painted = edge?.outline;
-  const mapWithPainting = useMemo(() => {
-    if (!draft || !painted) return map;
-    const id = hiddenId ?? "painted";
+  // The preview shows the shape the author is looking at before it is added
+  const mapWithDraft = useMemo(() => {
+    if (!draft || !current) return map;
+    const id = hiddenId ?? "draft";
     const others = map.shapes.filter((s) => s.id !== id);
     const { kind, name } = draft;
-    return { ...map, shapes: [...others, { id, kind, name, outline: painted }] };
-  }, [map, draft, painted, hiddenId]);
+    return { ...map, shapes: [...others, { id, kind, name, outline: current }] };
+  }, [map, draft, current, hiddenId]);
 
   return (
     <EditorFrame
-      map={mapWithPainting}
+      map={mapWithDraft}
       picture={picture}
       title={title}
       panel={panel}

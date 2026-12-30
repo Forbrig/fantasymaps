@@ -22,7 +22,7 @@ const toCoast = ([x, y]: Point) =>
   );
 
 describe("wavesOf", () => {
-  const waves = wavesOf(sea, 10, map);
+  const waves = wavesOf(sea, [10], map)[0];
 
   it("stays the same distance from the coast everywhere, also in a narrow bay", () => {
     expect(waves.length).toBeGreaterThan(0);
@@ -42,13 +42,17 @@ describe("wavesOf", () => {
 
   it("goes around an island", () => {
     const island: Point[] = [[200, 200], [260, 200], [260, 260], [200, 260], [200, 200]];
-    const withIsland = wavesOf([[sea[0][0], island]], 10, map);
+    const withIsland = wavesOf([[sea[0][0], island]], [10], map)[0];
     expect(withIsland).toHaveLength(waves.length + 1);
+  });
+
+  it("draws lines at several distances at once, the same as one by one", () => {
+    expect(wavesOf(sea, [5, 10], map)).toEqual([wavesOf(sea, [5], map)[0], waves]);
   });
 
   it("leaves out tiny pieces, such as in the tip of a bay", () => {
     const pond: Outline = [[[[300, 300], [322, 300], [322, 322], [300, 322], [300, 300]]]];
-    expect(wavesOf(pond, 10, map)).toEqual([]);
+    expect(wavesOf(pond, [10], map)[0]).toEqual([]);
   });
 });
 

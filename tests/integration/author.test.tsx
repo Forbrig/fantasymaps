@@ -311,6 +311,22 @@ describe("an author", () => {
     );
   });
 
+  it("shows a suggestion on the preview before it is added", async () => {
+    await openEditor({ step: "shapes", names: [] });
+    await heading("Is this a forest?");
+    press("Preview map");
+    const shown = () => screen.getByTestId("preview").dataset.shapes;
+    expect(shown()).toBe("1");
+    // The skipped one goes away, and the next one takes its place
+    press("No, skip");
+    await heading("Is this water?");
+    expect(shown()).toBe("1");
+    press("Yes, add it");
+    await heading("Are these mountains?");
+    expect(shown()).toBe("2");
+    expect((await saved()).shapes).toHaveLength(1);
+  });
+
   it("doesn't add a place by pressing on the preview", async () => {
     const shape = { id: "s", kind: "forest" as const, name: "Wood", outline: square(0, 0) };
     await openEditor({ step: "shapes", names: [], shapes: [shape] });

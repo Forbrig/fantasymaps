@@ -126,9 +126,8 @@ export function drawnStyle(
   });
   // Lines in the water along the coast, as on old maps
   const scale = map.width / 1400;
-  const waves = isMinimap
-    ? []
-    : WAVES.map(({ away }) => water.flatMap((w) => wavesOf(w, away * scale, map)));
+  const aways = WAVES.map(({ away }) => away * scale);
+  const waves = isMinimap ? [] : water.map((w) => wavesOf(w, aways, map));
 
   return {
     version: 8,
@@ -141,8 +140,8 @@ export function drawnStyle(
       lines: collection([areas(lines)]),
       shores: collection(shores.map((shore) => path(shore))),
       waves: collection(
-        waves.flatMap((lines, i) =>
-          lines.map((wave) => path(wave, { opacity: WAVES[i].opacity })),
+        WAVES.flatMap(({ opacity }, i) =>
+          waves.flatMap((lines) => lines[i].map((wave) => path(wave, { opacity }))),
         ),
       ),
     },
