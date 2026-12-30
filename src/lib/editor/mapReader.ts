@@ -5,6 +5,7 @@ import { type Actions, WorkerClient } from "@/workers/rpc";
 import type { ClickResult, TraceActions } from "@/workers/traceClick.worker";
 import { asset } from "@/lib/utils/asset";
 import { eraseNames } from "./eraseNames";
+import { evenLight, type Light, lightOf } from "./evenLight";
 import type { FoundArea, Mask } from "./maskTools";
 import {
   isInside,
@@ -77,6 +78,7 @@ export class MapReader {
   private tracer?: Promise<WorkerClient<TraceActions>>;
   private namer?: Promise<WorkerClient<NameActions>>;
   private image?: Promise<ImageBitmap>;
+  private light?: { of: Light | null };
   private candidates: Candidate[] | null = null;
   private hasLookedCloser = false;
   /** Where the names were when the map was looked over */
@@ -427,8 +429,7 @@ export class MapReader {
     side: number,
   ) {
     const origin: Point = [middleX - side / 2, middleY - side / 2];
-    const pixels = pictureOf(
-      await this.loadImage(),
+    const pixels = await this.evenPicture(
       { width: MODEL_SIZE, height: MODEL_SIZE },
       { x: origin[0], y: origin[1], width: side, height: side },
     );
@@ -469,10 +470,8 @@ export class MapReader {
     )
       .then(async (tracer) => {
         onStatus("Looking at the map");
-        const image = await this.loadImage();
         const side = Math.max(this.width, this.height);
-        const pixels = pictureOf(
-          image,
+        const pixels = await this.evenPicture(
           { width: MODEL_SIZE, height: MODEL_SIZE },
           { x: 0, y: 0, width: side, height: side },
         );
@@ -492,6 +491,17 @@ export class MapReader {
   /** A worker keeps the picture it gets, so give it its own */
   private copyImage = async () => createImageBitmap(await this.loadImage());
 
+  /** The picture, or a part of it, for finding shapes. Names are read from the real one. */
+  private async evenPicture(
+    to: Parameters<typeof pictureOf>[1],
+    part?: Parameters<typeof pictureOf>[2],
+  ) {
+    const image = await this.loadImage();
+    // Measured on the whole map, so every part of it changes in the same way
+    this.light ??= { of: lightOf(pictureOf(image, this.grid(FIRST_WIDTH))) };
+    return evenLight(pictureOf(image, to, part), this.light.of);
+  }
+
   private async pictureWithoutNames(
     names: MapName[],
     grid: { width: number; height: number },
@@ -504,7 +514,7 @@ export class MapReader {
       height: name.height * scale,
       angle: name.angle,
     }));
-    const pixels = pictureOf(await this.loadImage(), grid);
+    const pixels = await this.evenPicture(grid);
     return eraseNames(pixels, grid.width, grid.height, onGrid);
   }
 

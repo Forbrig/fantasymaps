@@ -25,6 +25,8 @@ With "Add a missing name" the author draws a box around a name, and only what is
 
 The app suggests five shapes at a time, the biggest first.
 
+Faded, dark and yellowed pictures are evened out first (`evenLight.ts`): in every color, the darkest spots become black and the lightest ones white. A picture that already uses two thirds of the light in every color stays as it is. The names are still read from the real picture.
+
 There are two kinds of pictures. `findShapes.ts` picks the way that fits.
 
 **Painted maps** have a blue sea. The app counts a map as painted when 5% to 95% of it is blue. Colors say the most there, and no AI is needed (`findColors.ts`):
@@ -89,7 +91,7 @@ The tests use small made-up drawings and ready answers instead of the AI model, 
 npm run score
 ```
 
-It traces three pictures at the same time: Middle-earth, Westeros, and Middle-earth with big names written straight over the drawing (`writeNames.ts`). It uses the real algorithm, takes every suggestion, and compares the result with what is really on the picture. Everything goes from 0 to 100:
+It traces six pictures at the same time: Middle-earth, Westeros as an ink drawing, Westeros as a painted map, and Middle-earth with big names written straight over the drawing (`writeNames.ts`). The last two are also there as a yellowed and a faded picture. It uses the real algorithm, takes every suggestion, and compares the result with what is really on the picture. Everything goes from 0 to 100:
 
 - **Found**: how much of what is on the picture was traced.
 - **Right**: how much of what was traced is really there.
@@ -132,6 +134,9 @@ These rules are in `findPatterns.ts`, and each one has a test:
 | Middle-earth | 81 | 83 |
 | Westeros | 82 | 91 |
 | Middle-earth, with names over it | not measured | 78 |
+| Westeros, painted | 93 | 96 |
+| Westeros, painted, yellowed | not measured | 65 |
+| Middle-earth, with names, faded | not measured | 77 |
 
 Middle-earth, traced on 29 December 2026: 30 mountain areas, 10 forests and 3 waters.
 

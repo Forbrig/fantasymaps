@@ -84,3 +84,13 @@ describe("suggesting shapes that lie on each other", () => {
     expect(await kindsAfter({ shapes: [mountains] })).toEqual([]);
   });
 });
+
+it("finds shapes on a faded picture as if it wasn't faded", async () => {
+  const { length } = new Uint8Array(1400 * 700 * 4);
+  const data = new Uint8Array(length).map((_, i) => (i % 4 === 3 ? 255 : i < length / 2 ? 120 : 220));
+  vi.stubGlobal("createImageBitmap", async () => ({ width: 1400, height: 700, data }));
+  found.areas = [];
+  await kindsAfter({});
+  expect(found.seen.slice(0, 4)).toEqual([0, 0, 0, 255]);
+  expect(found.seen.slice(-4)).toEqual([255, 255, 255, 255]);
+});
