@@ -45,16 +45,16 @@ function report(title: string, score: Score, before?: SavedScore) {
   return [
     "",
     title,
-    row("", "Found", "Right", "Score", "Change"),
+    row("", "Found", "Right", "Whole", "Score", "Change"),
     ...KINDS.flatMap((kind) => {
       const part = score.parts[kind];
       if (!part) return [];
       const old = before?.parts[kind]?.score;
       return [
-        row(LABELS[kind], part.found, part.right, part.score, change(part.score, old)),
+        row(LABELS[kind], part.found, part.right, part.whole, part.score, change(part.score, old)),
       ];
     }),
-    row("Total", "", "", score.total, change(score.total, before?.total)),
+    row("Total", "", "", "", score.total, change(score.total, before?.total)),
     ...list("Missing", score.missing),
     ...list("Made up", score.madeUp),
   ].join("\n");

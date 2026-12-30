@@ -23,6 +23,11 @@ export interface Part {
   right: number;
   /** Both together. It is only high when both are high. */
   score: number;
+  /**
+   * How much of each place came out as one piece. A road through a forest hardly
+   * takes any of it away, but does cut it in two. Not part of the score.
+   */
+  whole: number;
 }
 
 /** The middle of something, in picture pixels */
@@ -103,7 +108,10 @@ export function scoreMap(
     score.parts[kind] =
       found.share === null && right.share === null
         ? null
-        : toPart(found.share ?? 0, right.share ?? 0);
+        : {
+            ...toPart(found.share ?? 0, right.share ?? 0),
+            whole: Math.round(wholeness(there, drawn, grid) * 100),
+          };
   }
   let sum = 0;
   let weights = 0;
@@ -117,7 +125,7 @@ export function scoreMap(
   return score;
 }
 
-const toPart = (found: number, right: number): Part => ({
+const toPart = (found: number, right: number) => ({
   found: Math.round(found * 100),
   right: Math.round(right * 100),
   score: Math.round(found + right && (200 * found * right) / (found + right)),
@@ -139,6 +147,27 @@ function compare(mask: Mask, other: Mask, grid: Grid) {
     if (share < HARDLY) hardly.push(piece);
   }
   return { share: weights ? sum / weights : null, hardly };
+}
+
+/** For every place that was found: how much of that is in its biggest piece */
+function wholeness(there: Mask, drawn: Mask, grid: Grid): number {
+  const pieceAt = new Int32Array(drawn.length);
+  piecesOf(drawn, grid).forEach(({ cells }, i) => {
+    for (const at of cells) pieceAt[at] = i + 1;
+  });
+  let sum = 0;
+  let weights = 0;
+  for (const { cells } of piecesOf(there, grid)) {
+    const sizes = new Map<number, number>();
+    for (const at of cells)
+      if (pieceAt[at]) sizes.set(pieceAt[at], (sizes.get(pieceAt[at]) ?? 0) + 1);
+    if (!sizes.size) continue;
+    const all = [...sizes.values()];
+    const weight = Math.sqrt(cells.length);
+    sum += (Math.max(...all) / all.reduce((a, b) => a + b)) * weight;
+    weights += weight;
+  }
+  return weights ? sum / weights : 0;
 }
 
 /** Small pieces of land with water all around */

@@ -34,10 +34,12 @@ interface Candidate {
   outline: Outline;
   isSea?: boolean;
   isRefined?: boolean;
+  /** A forest can grow on mountains */
+  canOverlap?: boolean;
 }
 
 interface WhatIsThere {
-  shapes: { name: string; outline: Outline }[];
+  shapes: { kind: ShapeKind; name: string; outline: Outline }[];
   skipped: Outline[];
   names: MapName[];
 }
@@ -249,12 +251,25 @@ export class MapReader {
       ...there.shapes.map((shape) => shape.outline),
       ...there.skipped,
     ]);
+    const isDone = (candidate: Candidate, mask: Mask) => {
+      if (shareIn(mask, done) < 0.4) return false;
+      if (!candidate.canOverlap) return true;
+      // Something else can be in the same place, so only the same shape is done
+      const { kind, outline } = candidate;
+      const same = there.shapes.filter((shape) => shape.kind === kind);
+      if (shareIn(mask, this.mask(same.map((shape) => shape.outline))) >= 0.4)
+        return true;
+      const size = outlineArea(outline);
+      return [...there.shapes.map((shape) => shape.outline), ...there.skipped]
+        .filter((other) => Math.abs(outlineArea(other) - size) < size / 2)
+        .some((other) => shareIn(mask, this.mask([other])) > 0.8);
+    };
     const text = this.textMask(there.names, this.grid(FIRST_WIDTH));
     const isWanted = (candidate: Candidate) => {
       const mask = this.mask([candidate.outline]);
       // Mostly letters that were left over. Real places often have a name on them too.
       const isText = text && shareIn(mask, text) >= 0.8;
-      return shareIn(mask, done) < 0.4 && !isText;
+      return !isText && !isDone(candidate, mask);
     };
     let picks = firstOf(this.candidates!, BATCH, isWanted);
     if (!picks.length && !this.hasLookedCloser) {
@@ -510,10 +525,11 @@ export class MapReader {
   ): Candidate[] {
     const cell = this.width / gridWidth;
     return found
-      .map(({ kind, isSea, isExact, values, width, height, x, y }) => ({
+      .map(({ kind, isSea, isExact, canOverlap, values, width, height, x, y }) => ({
         kind,
         isSea,
         isRefined: isExact,
+        canOverlap,
         outline: traceGrid({
           values,
           width,

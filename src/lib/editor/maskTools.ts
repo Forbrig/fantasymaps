@@ -8,6 +8,8 @@ export interface FoundArea {
   isSea?: boolean;
   /** Its edge is already as good as it gets */
   isExact?: boolean;
+  /** Something of another kind can be in the same place */
+  canOverlap?: boolean;
   /** Soft-edged picture of the area: above 0 is inside */
   values: Float32Array;
   width: number;

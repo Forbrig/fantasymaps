@@ -60,6 +60,60 @@ describe("ColorFinder", () => {
     expect(finder.find(nothing, names).map((area) => area.kind)).not.toContain("mountains");
   });
 
+  describe("what is drawn over the ground", () => {
+    const at = (area: { x: number; y: number; width: number; values: Float32Array }, x: number, y: number) =>
+      area.values[(y - area.y) * area.width + x - area.x] > 0;
+    const PURPLE: Rgb = [105, 104, 176];
+    const woods = (areas: { kind: string }[]) => areas.filter(({ kind }) => kind === "forest");
+
+    it("doesn't cut a wood in two, such as a road or a river", () => {
+      const found = finderOf((x, y) => {
+        if (x > 60 && x < 130 && Math.abs(y - 100) < 3) return [246, 170, 60];
+        if (x >= 40 && x < 140 && Math.abs(y - 200) < 2) return [170, 205, 240];
+        return painted(x, y);
+      }).find(nothing);
+      expect(woods(found)).toHaveLength(1);
+    });
+
+    it("doesn't make a hole in a wood, such as the sign with the name of a road", () => {
+      const sign = (x: number, y: number, room = 0) =>
+        Math.abs(x - 90) <= 30 + room && Math.abs(y - 150) <= 11 + room;
+      // Its edge is mixed with the color of the wood
+      const finder = finderOf((x, y) =>
+        sign(x, y) ? PURPLE : sign(x, y, 1) ? [189, 191, 207] : painted(x, y),
+      );
+      const names = nothing.map((_, i) =>
+        Math.abs((i % WIDTH) - 90) < 27 && Math.abs(Math.floor(i / WIDTH) - 150) < 8 ? 1 : 0,
+      );
+      const [wood] = finder.find(nothing, names).filter(({ kind }) => kind === "forest");
+      expect(at(wood, 90, 150)).toBe(true);
+    });
+
+    it("doesn't make land in the sea, such as the white edge of a name", () => {
+      const isName = (x: number, y: number) => x > 361 && x < 392 && Math.abs(y - 150) < 8;
+      const finder = finderOf((x, y) => (isName(x, y) ? LAND : painted(x, y)));
+      const names = nothing.map((_, i) => (isName(i % WIDTH, Math.floor(i / WIDTH)) ? 1 : 0));
+      const [sea] = finder.find(nothing, names);
+      expect(at(sea, 380, 150)).toBe(true);
+    });
+
+    it("lets hills go on under a wood", () => {
+      const shaded = (x: number, y: number): Rgb => {
+        const ground = painted(x, y);
+        if (ground === SEA || x < 200) return ground;
+        const isWood = x > 270 && y > 100 && y < 200;
+        const isDark = (x + y) % 12 < 6;
+        if (isWood) return isDark ? [184, 191, 167] : WOOD;
+        return isDark ? [222, 221, 215] : LAND;
+      };
+      const found = finderOf(shaded).find(nothing);
+      const hills = found.filter(({ kind }) => kind === "mountains");
+      expect(hills).toHaveLength(1);
+      expect(at(hills[0], 310, 150)).toBe(true);
+      expect(woods(found)).toHaveLength(2);
+    });
+  });
+
   it("keeps small islands", () => {
     const isle = (x: number, y: number) => Math.abs(x - 20) < 6 && Math.abs(y - 150) < 6;
     const [sea] = finderOf((x, y) => (isle(x, y) ? LAND : painted(x, y))).find(nothing);

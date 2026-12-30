@@ -4,22 +4,26 @@
     "water": {
       "found": 98,
       "right": 100,
-      "score": 99
+      "score": 99,
+      "whole": 100
     },
     "islands": {
       "found": 0,
       "right": 0,
-      "score": 0
+      "score": 0,
+      "whole": 0
     },
     "mountains": {
       "found": 92,
       "right": 100,
-      "score": 96
+      "score": 96,
+      "whole": 89
     },
     "forest": {
       "found": 97,
       "right": 95,
-      "score": 96
+      "score": 96,
+      "whole": 100
     }
   }
 }

@@ -56,7 +56,19 @@ describe("the score of a traced map", () => {
       shape("forest", [box(1000, 600, 100, 200)]),
       shape("forest", [box(1100, 600, 100, 200)]),
     ];
-    expect(scoreMap(halves, answer).total).toBe(100);
+    const { total, parts } = scoreMap(halves, answer);
+    expect(total).toBe(100);
+    expect(parts.forest!.whole).toBe(100);
+  });
+
+  it("says when a place was cut in two, even if hardly anything is missing", () => {
+    const cut = [
+      ...without(4),
+      shape("forest", [box(1000, 600, 98, 200)]),
+      shape("forest", [box(1102, 600, 98, 200)]),
+    ];
+    const { forest } = scoreMap(cut, answer).parts;
+    expect(forest).toMatchObject({ score: 100, whole: 50 });
   });
 
   it("counts islands by themselves, because they are tiny next to the sea", () => {

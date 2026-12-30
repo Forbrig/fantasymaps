@@ -37,6 +37,8 @@ There are two kinds of pictures. `findShapes.ts` picks the way that fits.
 
 If a painted map has no green, or no shading, that kind is searched for in the ink instead.
 
+Names, roads, rivers and borders are drawn over the ground and hide it. The app first marks those spots as covered, and then gives each one what is nearest to it. So a road doesn't cut a forest in two, and a name on the coast doesn't become land. Hills go on under a forest, so those two may lie on each other.
+
 **Ink drawings** have no blue. There the app goes by patterns:
 
 | Shape | How it is found | Where |
@@ -90,7 +92,8 @@ It traces three pictures at the same time: Middle-earth, Westeros, and Middle-ea
 
 - **Found**: how much of what is on the picture was traced.
 - **Right**: how much of what was traced is really there.
-- **Score**: both together. It is only high when both are high.
+- **Whole**: whether each place came out in one piece. A road through a forest hardly takes any of it away, but does cut it in two. It is not part of the score.
+- **Score**: found and right together. It is only high when both are high.
 - **Total**: the average of water, mountains and forests. Islands count half.
 - **Change**: the difference with the last saved score.
 
@@ -105,7 +108,8 @@ A rule that helps one map can break the other, so look at all of them. Then look
 Good to know:
 
 - What is really on the pictures is marked by hand in `tests/score/answers/`. Those marks are only for scoring, and never become part of a map. If a mark is wrong, fix it there.
-- An edge may be about 15 pixels off on Middle-earth, and 12 on Westeros, before it costs points. The marks are not more exact than that.
+- The coast of the painted Westeros comes from the flat blue of its sea, and was corrected by hand where names lie over it. Its forests and hills are marked by hand. Hills have soft edges there, so those marks are rough.
+- An edge may be about 15 pixels off on Middle-earth, 12 on the ink Westeros and 6 on the painted one, before it costs points. The marks are not more exact than that.
 - The app shrinks pictures with the browser, and the score does it in Node. Tiny shapes can come out differently.
 
 `tests/unit/maps.test.ts` checks the saved Middle-earth map: it has only the three kinds of shapes, some well-known places are there, and the sea has no fake islands.
@@ -136,9 +140,9 @@ Middle-earth, traced on 29 December 2026: 30 mountain areas, 10 forests and 3 wa
 
 Westeros, traced on the same day: all 5 woods are found, and the Wall is no longer taken for mountains. Dragonstone is in the wrong place, because its name covers part of the island. The dots of The Wall and King's Landing are taken for small mountains. A strip of coast at the top edge still becomes mountains, and the few mountains near Casterly Rock are not found.
 
-The Westeros in the score is an ink drawing (`drawing.jpg`), kept only for that. Since 29 December 2026 the app shows another Westeros, a painted map. Before colors were used, the app found about 150 mountains on it, nearly all of them names, and no water or woods. Now it finds the sea, the woods and the hills in 27 shapes. It has no score, because nobody marked what is really on it.
+The Westeros in the score is an ink drawing (`drawing.jpg`), kept only for that. Since 29 December 2026 the app shows another Westeros, a painted map. Before colors were used, the app found about 150 mountains on it, nearly all of them names, and no water or woods. Now it finds the sea, the woods and the hills in 27 shapes.
 
-Still wrong on the painted map: rivers and pale lakes are left out, small gaps stay around some names in the woods, and woods on hills are only woods.
+Still wrong on the painted map: rivers are left out, some pale water is missed, and small holes stay next to a few signs with names of roads. Where a very big name covers the edge of a forest, the edge is a guess. Small islands with a name over them lose a part. Without the names, the letters in the sea become islands: the islands then score a lot lower (77 when it was tried, and 94 with names).
 
 ## Tried and decided
 
