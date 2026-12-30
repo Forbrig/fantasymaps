@@ -127,4 +127,25 @@ describe("ColorFinder", () => {
     expect(kinds).not.toContain("forest");
     expect(kinds).toContain("mountains");
   });
+
+  describe("a green forest without drawn trees", () => {
+    const flatForest = (colorAt: (x: number, y: number) => Rgb) => {
+      const { water, flatForest } = finderOf(colorAt).findFlat(nothing);
+      return { water: water.includes(1), forest: flatForest.includes(1) };
+    };
+
+    it("counts when it is flat", () => {
+      expect(flatForest(painted)).toEqual({ water: true, forest: true });
+    });
+
+    it("doesn't count when it has a texture, or when nearly all land is green", () => {
+      const rough = (x: number, y: number): Rgb => {
+        const color = painted(x, y);
+        return color === WOOD && (x + y) % 4 < 2 ? [150, 160, 130] : color;
+      };
+      expect(flatForest(rough)).toEqual({ water: true, forest: false });
+      const green = (x: number, y: number) => (painted(x, y) === SEA ? SEA : WOOD);
+      expect(flatForest(green)).toEqual({ water: true, forest: false });
+    });
+  });
 });

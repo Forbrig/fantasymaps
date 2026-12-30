@@ -3,6 +3,14 @@ import { type FoundArea, type Mask, MaskTools } from "./maskTools";
 /** What the ground can be */
 const [UNKNOWN, WATER, FOREST, HILLS, LAND] = [0, 1, 2, 3, 4];
 
+/** With more of the land than this in green, green is no forest */
+const MOST_FOREST = 0.5;
+/** Up to this much change from pixel to pixel, a color is flat and has no drawing in it */
+const FLAT = 12;
+
+const count = (mask: Mask) => mask.reduce((sum, v) => sum + v, 0);
+const without = (mask: Mask, other: Mask) => mask.map((v, i) => (v && !other[i] ? 1 : 0));
+
 /**
  * Finds water, forests and mountains on a painted map by their color:
  *   water = blue, forest = green, mountains = land with soft shading.
@@ -39,27 +47,12 @@ export class ColorFinder extends MaskTools {
   /** `done` is where shapes already are, `names` where letters were wiped */
   find(done: Mask, names?: Mask | null): FoundArea[] {
     const taken = this.grow(done, 2);
-    const without = (mask: Mask, other: Mask) =>
-      mask.map((v, i) => (v && !other[i] ? 1 : 0));
-
-    const covered = this.findCovered(names);
-    const ground = this.fillCovered(covered);
-    const is = (kind: number) => ground.map((v) => (v === kind ? 1 : 0));
-    // A letter that was left over makes a tiny hole in the sea, and an island a bigger one
-    const water = this.fillHoles(this.open(is(WATER), 3), 60);
-    const forest = without(
-      this.fillHoles(this.open(this.close(is(FOREST), 4), 4), 250),
-      water,
-    );
+    const { covered, water, forest } = this.findGround(names);
     // Hills go on under a forest
     const hills = without(this.findHills(water, forest, covered), water);
 
     return [
-      ...this.areas(without(water, taken), 500).map((part) => ({
-        ...this.cut(part, "water"),
-        isExact: true,
-        isSea: part.pixels.length > water.length * 0.02,
-      })),
+      ...this.waterAreas(water, taken),
       ...this.areas(without(forest, taken), 900).map((part) => ({
         ...this.cut(part, "forest"),
         canOverlap: true,
@@ -70,6 +63,61 @@ export class ColorFinder extends MaskTools {
       })),
     ].sort((a, b) => b.size - a.size);
   }
+
+  /**
+   * What the colors say best: the water, and forests that are only a flat green
+   * without drawn trees. When nearly all land is green, that is just its color.
+   */
+  findFlat(done: Mask, names?: Mask | null) {
+    const { water, forest } = this.findGround(names);
+    const land = water.length - count(water);
+    const isFlatForest =
+      count(forest) <= land * MOST_FOREST && this.roughness(forest) <= FLAT;
+    return {
+      water,
+      flatForest: isFlatForest ? forest : new Uint8Array(forest.length),
+      areas: this.waterAreas(water, this.grow(done, 2)),
+    };
+  }
+
+  private findGround(names?: Mask | null) {
+    const covered = this.findCovered(names);
+    const ground = this.fillCovered(covered);
+    const is = (kind: number) => ground.map((v) => (v === kind ? 1 : 0));
+    // A letter that was left over makes a tiny hole in the sea, and an island a bigger one
+    const water = this.fillHoles(this.open(is(WATER), 3), 60);
+    const forest = without(
+      this.fillHoles(this.open(this.close(is(FOREST), 4), 4), 250),
+      water,
+    );
+    return { covered, water, forest };
+  }
+
+  private waterAreas = (water: Mask, taken: Mask): FoundArea[] =>
+    this.areas(without(water, taken), 500).map((part) => ({
+      ...this.cut(part, "water"),
+      isExact: true,
+      isSea: part.pixels.length > water.length * 0.02,
+    }));
+
+  /** How much the light usually changes from one pixel to the next, inside a mask */
+  private roughness(mask: Mask): number {
+    const { width } = this;
+    const grey = this.grey();
+    const changes: number[] = [];
+    for (let i = width; i < mask.length - width; i++)
+      if (mask[i])
+        changes.push(
+          Math.abs(grey[i + 1] - grey[i - 1]) + Math.abs(grey[i + width] - grey[i - width]),
+        );
+    return changes.sort((a, b) => a - b)[Math.floor(changes.length / 2)] ?? 0;
+  }
+
+  private grey = () =>
+    Float32Array.from({ length: this.width * this.height }, (_, i) => {
+      const [r, g, b] = this.pixels.subarray(i * 4, i * 4 + 3);
+      return 0.299 * r + 0.587 * g + 0.114 * b;
+    });
 
   /** What is drawn over the ground: names, roads, rivers, borders and the dots of cities */
   private findCovered(names?: Mask | null): Mask {
@@ -138,12 +186,7 @@ export class ColorFinder extends MaskTools {
 
   /** Flat land has one color. On hills the light and dark sides change it all the time. */
   private findHills(water: Mask, forest: Mask, covered: Mask): Mask {
-    const { pixels } = this;
-    const grey = Float32Array.from(
-      water,
-      (_, i) =>
-        0.299 * pixels[i * 4] + 0.587 * pixels[i * 4 + 1] + 0.114 * pixels[i * 4 + 2],
-    );
+    const grey = this.grey();
     // The soft edge of a river is a little blue
     const isRiverside = this.where((r, _, b) => b - r > 6);
     // A forest is darker than land. That is no hill, so look at each by itself.

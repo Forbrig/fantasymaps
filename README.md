@@ -50,13 +50,14 @@ Then open [http://localhost:3000](http://localhost:3000). There is nothing else 
 Everything runs in the browser, and the drawing is never uploaded. Maps are saved in that browser only.
 
 - **Names** are read by [PP-OCR](https://github.com/PaddlePaddle/PaddleOCR), and sorted into groups such as cities, seas and forests by how they are written.
-- **Shapes** on a painted map are found by their color: blue is water, green is forest, and soft shading is mountains. On an ink drawing they are found by their ink: small closed cells are forests, solid strokes are mountains, thin lines are water. [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) finds the open sea of a drawing and traces a place when you draw a box around it or press it.
+- **Mountains and forests** are found by [DINOv3](https://github.com/facebookresearch/dinov3), an AI model by Meta. What they look like was learned from 29 marked maps. A forest that is only a flat green area is found by its color.
+- **Water** is found by its blue color, or by its thin lines on an ink drawing. [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) finds the open sea of a drawing and traces a place when you draw a box around it or press it.
 - **The finished map** is drawn from those shapes and names, not from the picture, so it stays sharp when you zoom in. Anything that isn't water, a forest or mountains is left out. A button shows the original picture.
-- It works best with ink drawings, and with maps that have a blue sea. On other maps most shapes still have to be added by hand.
+- It works best with painted maps and clear drawings. On faint pencil drawings some mountains are missed. Without a graphics card it takes about a minute longer.
 
 [How maps are made](docs/how-maps-are-made.md) explains each step, the known mistakes and how to check a change.
 
-The AI models are in `public/models/` (76 MB). They are downloaded the first time someone uses the editor.
+The AI models are in `public/models/` (about 160 MB). They are downloaded the first time someone uses the editor, and readers never need them.
 
 ## Scripts
 
@@ -112,4 +113,4 @@ User accounts are planned with [Supabase](https://supabase.com). The first piece
 
 ## License
 
-MIT
+MIT, except for the AI models in `public/models/`. The one that finds mountains and forests (`shapes-look*.bin`) is DINOv3 by Meta, shared under the [DINOv3 License](public/models/shapes-LICENSE.md).

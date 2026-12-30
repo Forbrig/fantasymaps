@@ -47,12 +47,15 @@ export async function createSession(
   onnx: typeof Onnx,
   model: Uint8Array,
   wantsGpu: boolean,
+  /** The rest of a model that is split in more files */
+  externalData?: { path: string; data: Uint8Array }[],
 ): Promise<{ session: Session; usesGpu: boolean }> {
   const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
   if (wantsGpu && (await gpu?.requestAdapter().catch(() => null))) {
     try {
       const session = await onnx.InferenceSession.create(model, {
         executionProviders: ["webgpu"],
+        externalData,
       });
       return { session, usesGpu: true };
     } catch (error) {
@@ -61,6 +64,7 @@ export async function createSession(
   }
   const session = await onnx.InferenceSession.create(model, {
     executionProviders: ["wasm"],
+    externalData,
   });
   return { session, usesGpu: false };
 }

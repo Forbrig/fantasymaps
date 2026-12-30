@@ -15,9 +15,15 @@ const found = vi.hoisted(() => ({
   /** What the AI model was asked, and its answer */
   asked: [] as unknown[][],
   guesses: { masks: new Float32Array(), scores: [] as number[] },
+  /** What the AI sees, and what the finder got of that */
+  sees: null as unknown,
+  looks: 0,
+  tell: undefined as ((progress: unknown) => void) | undefined,
+  got: [] as unknown[],
 }));
 vi.mock("@/workers/rpc", () => ({
   WorkerClient: class {
+    onProgress?: (progress: unknown) => void;
     call = async (name: string, args: unknown[]) => {
       if (name === "look") found.seen = [...(args[0] as Uint8ClampedArray)];
       if (name === "look") return { quietPoints: [], lines: new Uint8Array() };
@@ -25,6 +31,13 @@ vi.mock("@/workers/rpc", () => ({
         found.asked.push([name, ...args]);
         return found.guesses;
       }
+      if (name === "see") {
+        found.looks++;
+        found.tell = (progress) => this.onProgress?.(progress);
+        if (found.sees instanceof Error) throw found.sees;
+        return found.sees;
+      }
+      if (name === "find") found.got.push(args[2]);
       return name === "find" ? found.areas : [];
     };
     stop() {}
@@ -93,6 +106,52 @@ it("finds shapes on a faded picture as if it wasn't faded", async () => {
   await kindsAfter({});
   expect(found.seen.slice(0, 4)).toEqual([0, 0, 0, 255]);
   expect(found.seen.slice(-4)).toEqual([255, 255, 255, 255]);
+});
+
+describe("letting the AI look for mountains and forests", () => {
+  const there = { shapes: [], skipped: [], names: [] };
+  beforeEach(() => {
+    found.areas = [area("forest", 200, 100)];
+    found.got = [];
+  });
+
+  it("gives what it saw to the finder, and looks only once", async () => {
+    found.sees = { mountains: new Float32Array(1), forest: new Float32Array(1) };
+    const reader = new MapReader(new Blob(), 1400, 700);
+    await reader.suggest(there, () => {});
+    const name = { id: "1", text: "A", x: 5, y: 5, width: 9, height: 9, angle: 0 };
+    found.sees = new Error("It shouldn't look again");
+    await reader.suggest({ ...there, names: [name] }, () => {});
+    expect(found.got).toHaveLength(2);
+    expect(found.got[0]).toBeTruthy();
+    expect(found.got[1]).toBe(found.got[0]);
+  });
+
+  it("goes on with the same look when the author cancels and tries again", async () => {
+    let finish = (_: unknown) => {};
+    found.sees = new Promise((resolve) => (finish = resolve));
+    found.looks = 0;
+    const reader = new MapReader(new Blob(), 1400, 700);
+    const [first, second] = [vi.fn(), vi.fn()];
+    const tries = [reader.suggest(there, first)];
+    await vi.waitFor(() => expect(found.looks).toBe(1));
+    tries.push(reader.suggest(there, second));
+    found.tell!(0.5);
+    expect(second).toHaveBeenLastCalledWith("Looking for mountains and forests", 0.5);
+    finish(null);
+    await Promise.all(tries);
+    expect(found.looks).toBe(1);
+  });
+
+  it("goes on without the AI when that doesn't work", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    found.sees = new Error("No memory left");
+    expect(await kindsAfter({})).toEqual(["forest"]);
+    expect(found.got).toEqual([null]);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+    found.sees = null;
+  });
 });
 
 describe("tracing what is inside a box", () => {

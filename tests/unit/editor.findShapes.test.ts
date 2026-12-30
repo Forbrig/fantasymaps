@@ -32,4 +32,30 @@ describe("ShapeFinder", () => {
     expect(seen.quietPoints.length).toBeGreaterThan(0);
     expect(finder.find(nothing, null).map((area) => area.kind)).toEqual(["mountains"]);
   });
+
+  describe("with what the AI saw", () => {
+    const at = (left: number, right: number) =>
+      Float32Array.from(nothing, (_, i) => {
+        const [x, y] = [i % WIDTH, Math.floor(i / WIDTH)];
+        return x > left && x < right && y > 200 && y < 280 ? 0.9 : 0;
+      });
+    const nowhere = new Float32Array(nothing.length);
+
+    it("takes only the water from the colors, and nothing from the ink", () => {
+      const { finder } = look([182, 204, 235]);
+      const seen = { mountains: nowhere, forest: at(200, 300) };
+      const found = finder.find(nothing, null, seen);
+      expect(found.map((area) => area.kind).sort()).toEqual(["forest", "water"]);
+      expect(finder.findRest(nothing, null)).toEqual([]);
+    });
+
+    it("leaves out what it saw in the sea, on every kind of map", () => {
+      const seen = { mountains: at(10, 100), forest: at(200, 300) };
+      const kinds = (sea: number[], open: Uint8Array | null) =>
+        look(sea).finder.find(nothing, open, seen).map((area) => area.kind).sort();
+      expect(kinds([182, 204, 235], null)).toEqual(["forest", "water"]);
+      const open = nothing.map((_, i) => (i % WIDTH < 120 ? 1 : 0));
+      expect(kinds([240, 240, 240], open)).toEqual(["forest", "water"]);
+    });
+  });
 });

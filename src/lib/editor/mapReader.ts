@@ -1,11 +1,13 @@
 import type { MapName, Outline, Point, ShapeKind } from "@/types/editorMap";
 import type { PatternActions } from "@/workers/findPatterns.worker";
+import type { LookActions } from "@/workers/lookShapes.worker";
 import type { NameActions, ReadProgress } from "@/workers/readNames.worker";
 import { type Actions, WorkerClient } from "@/workers/rpc";
 import type { ClickResult, TraceActions, View } from "@/workers/traceClick.worker";
 import { asset } from "@/lib/utils/asset";
 import { eraseNames } from "./eraseNames";
 import { evenLight, type Light, lightOf } from "./evenLight";
+import type { Seen } from "./findSeen";
 import type { FoundArea, Mask } from "./maskTools";
 import {
   type Box,
@@ -25,6 +27,7 @@ import {
   withoutCircle,
 } from "./names";
 import { isOpenSea, isSameTone } from "./openSea";
+import { sizeFor } from "./patches";
 import { maskOf, pictureOf, shareIn } from "./raster";
 import type { ReadText, TextBox } from "./textBoxes";
 import { traceGrid } from "./traceGrid";
@@ -60,6 +63,8 @@ const SURE = 0.97;
 /** Widths at which the patterns are searched: first the whole map, then sharper */
 const FIRST_WIDTH = 1400;
 const SHARP_WIDTH = 2100;
+/** How long the longest side is when the AI looks for mountains and forests */
+const LOOK_SIZES = [1280, 2048];
 /** The tracing model works on squares of this size, and answers on a smaller grid */
 const MODEL_SIZE = 1024;
 const MODEL_GRID = 256;
@@ -84,14 +89,20 @@ const ROOM = 1.7;
 /**
  * Reads one map picture: its names, and the shapes on it.
  *
- * Shapes come from their ink pattern first. The AI model answers clicks, finds
- * the open sea and draws lakes again from close by. The models are
- * only downloaded when they are needed.
+ * One AI model sees where mountains and forests are, and water comes from its
+ * color or its lines. Another model answers clicks, finds the open sea and draws
+ * lakes again from close by. The models are only downloaded when they are needed.
  */
 export class MapReader {
   private patterns?: WorkerClient<PatternActions>;
   private tracer?: Promise<WorkerClient<TraceActions>>;
   private namer?: Promise<WorkerClient<NameActions>>;
+  /** Where the AI sees mountains and forests. Null when it couldn't look. */
+  private seen?: Promise<Seen | null>;
+  /** Who wants to know how far the AI is. After a cancel and a new try, that is the new one. */
+  private tellSeeing: OnStatus = () => {};
+  private looker?: WorkerClient<LookActions>;
+  private isStopped = false;
   private image?: Promise<ImageBitmap>;
   private light?: { of: Light | null };
   private candidates: Candidate[] | null = null;
@@ -108,7 +119,9 @@ export class MapReader {
 
   /** Stops all background work. */
   stop() {
+    this.isStopped = true;
     this.patterns?.stop();
+    this.looker?.stop();
     void this.tracer?.then((worker) => worker.stop(), () => {});
     void this.namer?.then((worker) => worker.stop(), () => {});
   }
@@ -347,6 +360,11 @@ export class MapReader {
 
   /** First look at the whole map */
   private async lookOver(names: MapName[], onStatus: OnStatus) {
+    this.tellSeeing = onStatus;
+    const seen = await (this.seen ??= this.seeShapes());
+    // Next time it may work
+    if (!seen) this.seen = undefined;
+    onStatus("Looking over the whole map");
     const grid = this.grid(FIRST_WIDTH);
     const patterns = this.startPatterns();
     const pixels = await this.pictureWithoutNames(names, grid);
@@ -359,10 +377,46 @@ export class MapReader {
     const sea = await this.findSea(quietPoints, lines, tones, onStatus);
     onStatus("Looking over the whole map");
     const nothing = new Uint8Array(grid.width * grid.height);
-    const found = await patterns.call("find", [nothing, sea]);
-    this.hasLookedCloser = false;
+    const found = await patterns.call("find", [nothing, sea, seen]);
+    // The AI looks at a sharp picture right away
+    this.hasLookedCloser = !!seen;
     this.candidates = this.toCandidates(found, FIRST_WIDTH);
     this.sea = this.candidates.filter((c) => c.isSea).flatMap((c) => c.outline);
+  }
+
+  /**
+   * Lets the AI look for mountains and forests, on the picture as it is. That
+   * happens once for a map. Without the AI, the colors and the ink have to do.
+   */
+  private async seeShapes(): Promise<Seen | null> {
+    const text = "Getting ready to find shapes. The first time takes a little longer.";
+    this.tellSeeing(text);
+    try {
+      this.looker = await start<LookActions>(
+        new Worker(new URL("../../workers/lookShapes.worker.ts", import.meta.url)),
+        (part) => this.tellSeeing(text, part as number),
+      );
+      if (this.isStopped) return null;
+      this.looker.onProgress = (part) =>
+        this.tellSeeing("Looking for mountains and forests", part as number);
+      const image = await this.loadImage();
+      const pictures = LOOK_SIZES.map((longest) => {
+        const size = sizeFor(this, longest);
+        return { ...size, pixels: pictureOf(image, size) };
+      });
+      return await this.looker.call(
+        "see",
+        [pictures, this.grid(FIRST_WIDTH)],
+        pictures.map(({ pixels }) => pixels.buffer),
+      );
+    } catch (error) {
+      console.warn("Looking for shapes without the AI model", error);
+      return null;
+    } finally {
+      // It is big, and has nothing left to do
+      this.looker?.stop();
+      this.looker = undefined;
+    }
   }
 
   /** A sharper look, only where the map is still empty */

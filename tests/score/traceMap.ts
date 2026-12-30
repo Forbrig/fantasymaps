@@ -19,7 +19,8 @@ vi.mock("@/workers/rpc", () => ({
     // Which worker it is, known by a function that only this one has
     private readonly own: string;
     constructor({ address }: { address: string }) {
-      this.own = address.includes("findPatterns") ? "findRest" : "click";
+      const owns = { findPatterns: "findRest", lookShapes: "see", traceClick: "click" };
+      this.own = Object.entries(owns).find(([name]) => address.includes(name))![1];
     }
     async call(name: string, args: unknown[]) {
       const worker = workers.find((actions) => this.own in actions)!;
@@ -37,7 +38,14 @@ vi.mock("@/workers/onnx", () => ({
   createSession: async (
     onnx: typeof import("onnxruntime-web"),
     model: Uint8Array,
-  ) => ({ session: await onnx.InferenceSession.create(model) }),
+    _: boolean,
+    externalData?: { path: string; data: Uint8Array }[],
+  ) => {
+    const session = await onnx.InferenceSession.create(model, { externalData });
+    // The AI library puts its own Worker there
+    vi.stubGlobal("Worker", NamedWorker);
+    return { session };
+  },
 }));
 
 vi.stubGlobal("window", { location: { href: "http://localhost/" } });
@@ -61,9 +69,9 @@ export async function traceMap(
   size: { width: number; height: number },
   names: MapName[] = [],
 ): Promise<Suggestion[]> {
-  // The AI library puts its own Worker there, so do this for every map
   vi.stubGlobal("Worker", NamedWorker);
   await import("@/workers/findPatterns.worker");
+  await import("@/workers/lookShapes.worker");
   await import("@/workers/traceClick.worker");
   const reader = new MapReader(new Blob([picture]), size.width, size.height);
   const shapes: Suggestion[] = [];

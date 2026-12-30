@@ -47,9 +47,21 @@ The app suggests five shapes at a time, the biggest first.
 
 Faded, dark and yellowed pictures are evened out first (`evenLight.ts`): in every color, the darkest spots become black and the lightest ones white. A picture that already uses two thirds of the light in every color stays as it is. The names are still read from the real picture.
 
-There are two kinds of pictures. `findShapes.ts` picks the way that fits.
+Three tools work together, and `findShapes.ts` combines them:
 
-**Painted maps** have a blue sea. The app counts a map as painted when 5% to 95% of it is blue. Colors say the most there, and no AI is needed (`findColors.ts`):
+1. **An AI model sees mountains and forests.** DINOv3, by Meta, describes every patch of 16 x 16 pixels with a list of numbers. Which numbers belong to mountains and which to a forest was learned from 29 marked maps (`shapes-learned.bin`). It looks at the real picture, without evening the light or wiping names, at 1280 and at 2048 pixels (`lookShapes.worker.ts`, `patches.ts`).
+2. **The colors add flat green forests** (`findFlat` in `findColors.ts`). The AI looks for drawn trees, so it misses a plain green area. Green only counts when it has no texture and covers at most half of the land. Otherwise it is just the color of the land.
+3. **The water takes away** whatever was found in it (`findSeen.ts`). On a painted map that is everything blue, and on an ink drawing the open sea.
+
+The AI has to be at least 30% sure. On a faint drawing it is never very sure, so when its best spots are below 50%, less is enough for the whole map.
+
+This takes about 3 seconds with a fast graphics card, and about 70 seconds without one. When the AI can't be loaded or the computer can't run it, the app falls back to the older rules below, for mountains and forests too.
+
+#### Water, and the older rules
+
+There are two kinds of pictures.
+
+**Painted maps** have a blue sea. The app counts a map as painted when 5% to 95% of it is blue. The older rules go by the colors there (`findColors.ts`). With the AI, only the sea, the lakes and flat green forests still come from them:
 
 | Shape | How it is found |
 | --- | --- |
@@ -61,7 +73,7 @@ If a painted map has no green, or no shading, that kind is searched for in the i
 
 Names, roads, rivers and borders are drawn over the ground and hide it. The app first marks those spots as covered, and then gives each one what is nearest to it. So a road doesn't cut a forest in two, and a name on the coast doesn't become land. Hills go on under a forest, so those two may lie on each other.
 
-**Ink drawings** have no blue. There the app goes by patterns:
+**Ink drawings** have no blue. There the older rules go by patterns. With the AI, only the sea and the lakes still come from them:
 
 | Shape | How it is found | Where |
 | --- | --- | --- |
@@ -72,7 +84,7 @@ Names, roads, rivers and borders are drawn over the ground and hide it. The app 
 
 Letters are dark ink too, so they are wiped from a copy of the picture first (`eraseNames.ts`). Only ink that lies fully inside the box of a name goes. A coast or a mountain that runs on outside of the box stays. A shape that is still almost only a name (80% or more) is not suggested. When the author moves the box of a name, the app looks over the map again.
 
-It looks twice:
+Without the AI, the app looks twice:
 
 1. **The whole map**, 1400 pixels wide.
 2. **The empty parts**, 2100 pixels wide: smaller forests and mountains, and mountains that stand alone, such as Erebor.
@@ -107,7 +119,7 @@ The finished map is drawn from its shapes and places. The picture is only shown 
 
 ## Checking a change to the algorithm
 
-The tests use small made-up drawings and ready answers instead of the AI model, so they can't tell whether a real map looks right. The score can. It runs on your own computer, takes about half a minute and sends nothing anywhere:
+The tests use small made-up drawings and ready answers instead of the AI model, so they can't tell whether a real map looks right. The score can. It runs on your own computer, takes about a minute and a half, because it runs the AI without a graphics card, and sends nothing anywhere:
 
 ```bash
 npm run score
@@ -151,14 +163,31 @@ These rules are in `findPatterns.ts`, and each one has a test:
 
 ## Known mistakes
 
-| Score on 29 December 2026 | Last commit before | Now |
+| Score | Older rules, 29 December 2026 | With the AI, 30 December 2026 |
 | --- | --- | --- |
-| Middle-earth | 81 | 83 |
-| Westeros | 82 | 91 |
-| Middle-earth, with names over it | not measured | 78 |
-| Westeros, painted | 93 | 96 |
-| Westeros, painted, yellowed | not measured | 65 |
-| Middle-earth, with names, faded | not measured | 77 |
+| Middle-earth | 83 | 76 |
+| Westeros | 91 | 95 |
+| Middle-earth, with names over it | 78 | 74 |
+| Westeros, painted | 96 | 96 |
+| Westeros, painted, yellowed | 65 | 90 |
+| Middle-earth, with names, faded | 77 | 74 |
+
+The AI learned from these three pictures too, and the older rules were made on them, so this table says little about other maps. The next one does. Those four maps were never used for learning or for choosing a setting. Mountains / forests, with a simpler score than `npm run score`:
+
+| Maps that nothing was made for | Older rules | With the AI | The same map marked twice by hand |
+| --- | --- | --- | --- |
+| Painted, dark | 43 / 0 | 92 / 81 | 90 / 94 |
+| Elindrafel, on old paper | 48 / 1 | 81 / 82 | 82 / 88 |
+| Mukairo, in pencil | 8 / 0 | 62 / 75 | 97 / 98 |
+| Rakkis, green land without drawn trees | 44 / - | 83 / - | 91 / - |
+
+Known mistakes with the AI:
+
+- **Small mountains and small woods are missed.** That is why Middle-earth scores lower than before.
+- **In pencil drawings** some mountains are missed, and others come out too big.
+- **On green land**, a darker green forest is often missed. On Rakkis all green land becomes forest.
+
+What follows was written about the older rules. What it says about water is still true.
 
 Middle-earth, traced on 29 December 2026: 30 mountain areas, 10 forests and 3 waters.
 
@@ -174,6 +203,10 @@ Still wrong on the painted map: rivers are left out, some pale water is missed, 
 
 ## Tried and decided
 
+- **An AI model for mountains and forests** (30 December 2026) replaced the rules, because those hardly worked on maps they weren't made for. The settings were chosen on the 29 teaching maps, each one scored by a version that hadn't learned from it: 73 for mountains and 73 for forests.
+- **A smaller version of that model** (22 MB instead of 86 MB) scores about the same (73 and 71), but took about 32 seconds instead of 3 on the same graphics card.
+- **Keeping the second look of the older rules next to the AI** was left out. It made mountains worse on 20 of the 29 maps (67 instead of 73 on average) and only clearly helped Middle-earth. On two maps it also took over two minutes.
+- **Teaching the AI flat green forests** with recolored copies of 13 maps didn't work: it still missed all of them on the painted Westeros. The color rule does find them.
 - **A third search for "any other marks"** was removed. On both test maps it found only things it couldn't name.
 - **Looking for missed shapes where a name says there is one** was tested on three maps, and left out. On the painted Westeros, 13 names had no shape under them, and all 13 were rivers or branches of them. Adding what the app traced there took the score from 96 to 83. On the ink Westeros no name helped. On Middle-earth with names, two mountains were found again (78 to 79), but only after their names were marked as mountains by hand. Most of the missed places there have no name near them.
 - **Evening out the light and color of a picture** (29 December 2026): the test maps were also faded, darkened and given a warm tint, because real maps come like that. Over those nine pictures the average score went from 66 to 84. The painted Westeros with a warm tint went from 0 to 65, but its forests are still mostly missed. At first every picture was evened out, and Middle-earth with names lost 3 points. Now pictures with enough light are left alone, and the normal maps score the same as before. Stains and uneven light were not tested. A painted map in one color, such as sepia, can't be read: it scores 1.
