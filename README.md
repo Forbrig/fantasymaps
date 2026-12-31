@@ -81,7 +81,7 @@ Built with Next.js 15, React 19, MapLibre GL, Zustand and SCSS modules.
 src/
 ├── app/                 # The pages
 ├── components/
-│   ├── Map/             # The map, its pins, groups, regions and minimap
+│   ├── Map/             # The map, its pins, regions and minimap
 │   ├── Search/          # Search box with suggestions
 │   ├── lore/            # Place details and bookmarks
 │   ├── editor/          # The map editor and its steps
@@ -90,7 +90,7 @@ src/
 │   ├── layout/          # Screen layout, filters and theme button
 │   └── ui/              # Shared pieces, such as the panel
 ├── data/maps/           # The test maps: places, regions and lore
-├── hooks/               # What the map does: loading, camera, groups
+├── hooks/               # What the map does: loading and camera
 ├── lib/                 # Logic as plain functions
 │   ├── editor/          # Reading, tracing and saving a drawing
 │   └── stores/          # Shared state
