@@ -2,7 +2,6 @@ import "fake-indexeddb/auto";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EditorPage } from "@/components/editor/EditorPage";
-import { MapsPage } from "@/components/maps/MapsPage";
 import { deleteMap, listMaps, loadMap, saveMap } from "@/lib/editor/mapStorage";
 import type { WorldMap } from "@/types/worldMap";
 import type { EditorMap, MapName, Outline } from "@/types/editorMap";
@@ -691,16 +690,5 @@ describe("an author", () => {
     expect(onMap).not.toHaveAttribute("data-hovered");
     fireEvent.pointerEnter(onMap);
     expect(row).toHaveAttribute("data-hovered");
-  });
-
-  it("finds the map again on the page with all maps", async () => {
-    await saveMap({ ...map, step: "shapes" });
-    render(<MapsPage />);
-    const card = (await screen.findByText("My map")).closest("li")!;
-    expect(within(card).getByText("Step 2 of 3")).toBeVisible();
-    expect(within(card).getByRole("link", { name: "Continue" })).toHaveAttribute(
-      "href",
-      "/editor?id=mine",
-    );
   });
 });

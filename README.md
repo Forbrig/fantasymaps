@@ -86,7 +86,6 @@ src/
 │   ├── lore/            # Place details and bookmarks
 │   ├── editor/          # The map editor and its steps
 │   ├── home/            # The home screen: read, create, export and import
-│   ├── maps/            # The pages to choose and start a map
 │   ├── layout/          # Screen layout, filters and theme button
 │   └── ui/              # Shared pieces, such as the panel
 ├── data/maps/           # The test maps: places, regions and lore
