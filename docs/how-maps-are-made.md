@@ -97,6 +97,8 @@ A box works better than a press, because it also says how big the place is. Mobi
 
 The brush changes a shape only where it touches it (`combine.ts`). All other points stay exactly where they were, so painting in one place never makes an edge worse somewhere else.
 
+A suggestion already shows in the preview before the author answers, so they see the map as it would be with it. For each shape the app offers the names written near it. Pressing the chosen name again takes it away, for a shape that is none of them.
+
 ### 3. Finish
 
 The author gives the map a title and saves it.
