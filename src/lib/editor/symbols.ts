@@ -44,7 +44,7 @@ export function unpackSymbols({ symbols, named }: PackedSymbols, shapes: MapShap
 /** The mountains and trees of a map that has only areas, where the app drew them before they were saved */
 export const symbolsFor = ({ shapes, width }: Pick<EditorMap, "shapes" | "width">): PlacedSymbol[] =>
   symbolSpots(shapes, width).map(({ symbol, spot: [x, y], shape }, n) => ({
-    id: `s${n}`,
+    id: `${shape.id}-${n}`,
     symbol,
     x,
     y,
@@ -56,3 +56,25 @@ export const symbolsFor = ({ shapes, width }: Pick<EditorMap, "shapes" | "width"
 /** A map from before symbols were saved gets them. Any other map stays as it is. */
 export const withSymbols = (map: EditorMap): EditorMap =>
   map.symbols ? map : { ...map, symbols: symbolsFor(map) };
+
+/**
+ * After the areas of a map changed: a new or changed forest or mountains is
+ * filled again, and the symbols of a removed one go. Everything else stays
+ * where the author put it.
+ */
+export function syncSymbols(before: EditorMap, after: EditorMap): EditorMap {
+  const { symbols } = after;
+  if (!symbols || symbols !== before.symbols || after.shapes === before.shapes) return after;
+  const old = new Map(before.shapes.map((shape) => [shape.id, shape]));
+  const isSame = (shape: MapShape) =>
+    old.get(shape.id)?.outline === shape.outline && old.get(shape.id)?.kind === shape.kind;
+  const kept = new Set(after.shapes.filter(isSame).map((shape) => shape.id));
+  const changed = after.shapes.filter((shape) => !kept.has(shape.id));
+  return {
+    ...after,
+    symbols: [
+      ...symbols.filter((s) => s.area === null || kept.has(s.area)),
+      ...symbolsFor({ shapes: changed, width: after.width }),
+    ],
+  };
+}

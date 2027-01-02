@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN_MAPS } from "@/data/maps";
-import { drawnStyle, isDrawn, SYMBOLS, symbolPoints } from "@/lib/drawnMap";
+import { drawnStyle, isDrawn, SYMBOLS, symbolPoints, symbolSize } from "@/lib/drawnMap";
 import { shoreOf } from "@/lib/waves";
 import type { Outline, Point } from "@/types/editorMap";
 import type { WorldMap } from "@/types/worldMap";
@@ -33,6 +33,35 @@ describe("a drawn map", () => {
     const symbols = symbolPoints(map).features.map((f) => f.properties!.symbol);
     expect(symbols.filter((s) => s === "tree").length).toBeGreaterThan(30);
     expect(symbols.filter((s) => s === "peak")).toHaveLength(1);
+  });
+
+  it("gives every tree and mountain the usual size", () => {
+    const sizes = symbolPoints(map).features.map((f) => [f.properties!.symbol, f.properties!.size]);
+    expect(new Set(sizes.map(String))).toEqual(new Set(["tree,17", "peak,28"]));
+  });
+
+  it("draws the saved trees and mountains when the map has them", () => {
+    const symbols = [
+      { symbol: "peak" as const, x: 700, y: 900, size: 60 },
+      { symbol: "tree" as const, x: 10, y: 20, size: 17 },
+    ];
+    const saved = { ...map, drawing: { ...map.drawing, symbols } };
+    const drawn = symbolPoints(saved).features.map((f) => f.properties);
+    expect(drawn).toEqual([
+      { symbol: "tree", y: 20, size: 17 },
+      { symbol: "peak", y: 900, size: 60 },
+    ]);
+  });
+
+  it("draws none where the author removed them all", () => {
+    const emptied = { ...map, drawing: { ...map.drawing, symbols: [] } };
+    expect(symbolPoints(emptied).features).toEqual([]);
+  });
+
+  it("draws a mountain twice the size twice as big, at every zoom", () => {
+    const [, , , , far, , near] = symbolSize(map, 128) as unknown as [0, 0, 0, 0, unknown[], 0, unknown[]];
+    expect(far.slice(0, 2)).toEqual(["*", ["get", "size"]]);
+    expect((near[2] as number) / (far[2] as number)).toBeCloseTo(2 ** 10);
   });
 
   it("draws the front trees over the ones behind", () => {

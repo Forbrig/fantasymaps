@@ -1,6 +1,7 @@
 /** editorStore — the map someone is making now, saved in the browser after every change. */
 import { create } from "zustand";
 import { loadMap, saveMap } from "@/lib/editor/mapStorage";
+import { syncSymbols, withSymbols } from "@/lib/editor/symbols";
 import type { EditorMap } from "@/types/editorMap";
 
 interface EditorState {
@@ -23,7 +24,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   open: async (id) => {
     set({ map: undefined, saved: "yes", lastStep: null });
     const map = id ? await loadMap(id).catch(() => undefined) : undefined;
-    set({ map: map ?? null });
+    // A map from before mountains and trees were saved gets them now
+    set({ map: map ? withSymbols(map) : null });
   },
 
   undo: async () => {
@@ -34,7 +36,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   update: async (changes, undoText) => {
     const { map } = get();
     if (!map) return;
-    const next = { ...map, ...changes, updatedAt: Date.now() };
+    const next = syncSymbols(map, { ...map, ...changes, updatedAt: Date.now() });
     set({
       map: next,
       saved: "saving",

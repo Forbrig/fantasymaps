@@ -13,6 +13,8 @@ export interface Drawing {
   shapes: { kind: ShapeKind; outline: Outline }[];
   /** Rivers, roads and other lines */
   lines: Outline;
+  /** Every mountain and tree. Without it, they fill the mountains and forests evenly */
+  symbols?: { symbol: "peak" | "tree"; x: number; y: number; size: number }[];
 }
 
 /** One map of a book or world: its picture and everything on it. */

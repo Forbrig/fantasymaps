@@ -43,6 +43,14 @@ describe("toWorldMap", () => {
     ]);
   });
 
+  it("draws the saved mountains and trees, and the usual ones on a map without", () => {
+    expect(world.drawing!.symbols).toBeUndefined();
+    const symbols = [{ id: "a", symbol: "peak" as const, x: 5, y: 6, size: 40, name: "Erebor", area: null }];
+    expect(toWorldMap({ ...map, symbols }, "").drawing!.symbols).toEqual([
+      { symbol: "peak", x: 5, y: 6, size: 40 },
+    ]);
+  });
+
   it("follows the group that the author chose for a name", () => {
     const [bree, mirkwood] = map.names!;
     const sorted = toWorldMap(

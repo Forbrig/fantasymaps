@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { symbolPoints } from "@/lib/drawnMap";
-import { packSymbols, symbolsFor, unpackSymbols, withSymbols } from "@/lib/editor/symbols";
+import { packSymbols, symbolsFor, syncSymbols, unpackSymbols, withSymbols } from "@/lib/editor/symbols";
 import type { EditorMap, MapShape, PlacedSymbol } from "@/types/editorMap";
 import type { WorldMap } from "@/types/worldMap";
 
@@ -83,5 +83,57 @@ describe("symbols for a map from before they were saved", () => {
     expect(old.symbols).toBeUndefined();
     const emptied = { ...old, symbols: [] };
     expect(withSymbols(emptied)).toBe(emptied);
+  });
+});
+
+describe("symbols when the areas change", () => {
+  const before = withSymbols({ ...map, symbols: undefined } as unknown as EditorMap);
+  const alone: PlacedSymbol = { id: "x", symbol: "peak", x: 5, y: 5, size: 60, name: "Erebor", area: null };
+  const start = { ...before, symbols: [...before.symbols!, alone] };
+  const of = (result: EditorMap, area: string | null) => result.symbols!.filter((s) => s.area === area);
+
+  it("stay the same when the areas do", () => {
+    const after = { ...start, title: "New" };
+    expect(syncSymbols(start, after)).toBe(after);
+  });
+
+  it("keep their places in an area that did not change", () => {
+    const after = syncSymbols(start, { ...start, shapes: [...shapes, square("new", "forest", 900)] });
+    expect(of(after, "hills")).toEqual(of(start, "hills"));
+    expect(of(after, "wood")).toEqual(of(start, "wood"));
+    expect(of(after, null)).toEqual([alone]);
+  });
+
+  it("fill a new forest with trees", () => {
+    const after = syncSymbols(start, { ...start, shapes: [...shapes, square("new", "forest", 900)] });
+    // About as many as the other forest of the same size
+    expect(of(after, "new").length / of(start, "wood").length).toBeCloseTo(1, 1);
+    expect(new Set(after.symbols!.map((s) => s.id)).size).toBe(after.symbols!.length);
+  });
+
+  it("fill an area again when its edge changed", () => {
+    const smaller = square("wood", "forest", 600, 100);
+    const after = syncSymbols(start, { ...start, shapes: [shapes[0], shapes[1], smaller] });
+    expect(of(after, "wood").length).toBeLessThan(of(start, "wood").length);
+    expect(of(after, "wood").every((s) => s.x < 700 && s.y < 200)).toBe(true);
+  });
+
+  it("turn into mountains when a forest does", () => {
+    const after = syncSymbols(start, { ...start, shapes: [shapes[0], shapes[1], { ...shapes[2], kind: "mountains" }] });
+    expect(of(after, "wood").every((s) => s.symbol === "peak")).toBe(true);
+  });
+
+  it("go when their area is removed", () => {
+    const after = syncSymbols(start, { ...start, shapes: [shapes[0], shapes[1]] });
+    expect(of(after, "wood")).toEqual([]);
+    expect(of(after, "hills").length).toBeGreaterThan(0);
+  });
+
+  it("are left alone when they were changed themselves, or on a map without any", () => {
+    const edited = { ...start, shapes: [shapes[0]], symbols: [alone] };
+    expect(syncSymbols(start, edited)).toBe(edited);
+    const old = { ...start, symbols: undefined };
+    const oldAfter = { ...old, shapes: [shapes[0]] };
+    expect(syncSymbols(old, oldAfter)).toBe(oldAfter);
   });
 });

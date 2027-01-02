@@ -6,9 +6,9 @@ import {
   drawSymbol,
   isDrawn,
   type MapSymbol,
-  onMap,
   SYMBOLS,
   symbolPoints,
+  symbolSize,
 } from "@/lib/drawnMap";
 import type { WorldMap } from "@/types/worldMap";
 
@@ -42,7 +42,7 @@ export function MapSymbols({ worldMap }: { worldMap: WorldMap }) {
           filter={["==", ["get", "symbol"], symbol]}
           layout={{
             "icon-image": symbol,
-            "icon-size": onMap(worldMap, SYMBOLS[symbol].size, 1 / SIZE),
+            "icon-size": symbolSize(worldMap, SIZE),
             "icon-anchor": "bottom",
             "icon-offset": [0, SIZE * 0.35],
             "icon-allow-overlap": true,

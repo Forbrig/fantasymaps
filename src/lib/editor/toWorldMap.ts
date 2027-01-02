@@ -79,6 +79,9 @@ export function toWorldMap(map: EditorMap, picture: string): WorldMap {
     drawing: {
       shapes: map.shapes.map(({ kind, outline }) => ({ kind, outline })),
       lines: [],
+      ...(map.symbols && {
+        symbols: map.symbols.map(({ symbol, x, y, size }) => ({ symbol, x, y, size })),
+      }),
     },
     hasNamesOnPicture: !!map.names?.length,
     places: [

@@ -68,6 +68,25 @@ export const onMap = (map: Size, length: number, factor = 1) => {
   ] as never;
 };
 
+/** How big a tree or mountain is drawn: its own size on the map, for a picture of `imageSize` pixels */
+export const symbolSize = (map: Size, imageSize: number) => {
+  const mapWidth = 512 * shareOfWorld(map);
+  const at = (zoom: number) => [
+    "*",
+    ["get", "size"],
+    (mapWidth * 2 ** zoom) / 1400 / imageSize,
+  ];
+  return [
+    "interpolate",
+    ["exponential", 2],
+    ["zoom"],
+    -4,
+    at(-4),
+    6,
+    at(6),
+  ] as never;
+};
+
 const collection = (
   features: FeatureCollection["features"],
 ): SourceSpecification => ({
@@ -204,14 +223,24 @@ export function symbolSpots<Shape extends Drawing["shapes"][number]>(
 
 /** Where to put the trees and mountains, from the top of the map to the bottom. */
 export function symbolPoints(map: DrawnMap): FeatureCollection {
-  const points = symbolSpots(map.drawing.shapes, map.width);
+  const points =
+    map.drawing.symbols?.map(({ symbol, x, y, size }) => ({
+      symbol,
+      spot: [x, y] as Point,
+      size,
+    })) ??
+    symbolSpots(map.drawing.shapes, map.width).map(({ symbol, spot }) => ({
+      symbol,
+      spot,
+      size: SYMBOLS[symbol].size,
+    }));
   return {
     type: "FeatureCollection",
     features: points
       .sort((a, b) => a.spot[1] - b.spot[1])
-      .map(({ symbol, spot: [x, y] }) => ({
+      .map(({ symbol, spot: [x, y], size }) => ({
         type: "Feature",
-        properties: { symbol, y },
+        properties: { symbol, y, size },
         geometry: { type: "Point", coordinates: pixelToLngLat(map, x, y) },
       })),
   };
