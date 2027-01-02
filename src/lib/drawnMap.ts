@@ -12,7 +12,7 @@ import {
 } from "@/lib/editor/geometry";
 import { pixelToLngLat, shareOfWorld } from "@/lib/mapBounds";
 import type { Outline, Point, Ring, ShapeKind } from "@/types/editorMap";
-import type { WorldMap } from "@/types/worldMap";
+import type { Drawing, WorldMap } from "@/types/worldMap";
 import { roundCoast, shoreOf, wavesOf } from "./waves";
 
 /**
@@ -183,20 +183,28 @@ const wholeMap = ({ width, height }: Size): Ring => [
   [0, 0],
 ];
 
-/** Where to put the trees and mountains, from the top of the map to the bottom. */
-export function symbolPoints(map: DrawnMap): FeatureCollection {
-  const scale = map.width / 1400;
-  const points = map.drawing.shapes.flatMap(({ kind, outline }) => {
-    const symbol = SYMBOL_OF[kind];
+/** The trees and mountains that fill forests and mountains, in picture pixels */
+export function symbolSpots<Shape extends Drawing["shapes"][number]>(
+  shapes: Shape[],
+  mapWidth: number,
+): { symbol: MapSymbol; spot: Point; shape: Shape }[] {
+  const scale = mapWidth / 1400;
+  return shapes.flatMap((shape) => {
+    const symbol = SYMBOL_OF[shape.kind];
     if (!symbol) return [];
     const { apart } = SYMBOLS[symbol];
     // Every area gets at least one
-    return outline.flatMap((area) => {
+    return shape.outline.flatMap((area) => {
       const inside = scatter([area], apart * scale);
       const spots = inside.length ? inside : [labelPoint([area])];
-      return spots.map((spot) => ({ symbol, spot }));
+      return spots.map((spot) => ({ symbol, spot, shape }));
     });
   });
+}
+
+/** Where to put the trees and mountains, from the top of the map to the bottom. */
+export function symbolPoints(map: DrawnMap): FeatureCollection {
+  const points = symbolSpots(map.drawing.shapes, map.width);
   return {
     type: "FeatureCollection",
     features: points

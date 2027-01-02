@@ -16,6 +16,11 @@ const map: EditorMap = {
     { id: "s", kind: "forest", name: "Wood", outline: [[[[0, 0], [9, 0], [9, 9], [0, 0]]]] },
   ],
   skipped: [[[[[1, 1], [2, 1], [2, 2], [1, 1]]]]],
+  symbols: [
+    { id: "t", symbol: "tree", x: 6.5, y: 3, size: 17, name: "", area: "s" },
+    { id: "p", symbol: "peak", x: 500, y: 700.2, size: 60, name: "Erebor", area: null },
+  ],
+  lines: [],
   isFinished: true,
   updatedAt: 1,
 };
@@ -34,9 +39,11 @@ beforeEach(() => {
 describe("a map file", () => {
   it("brings everything back exactly as it was", async () => {
     const back = await readMapFile(await writeMapFile(map));
-    const { id, picture, updatedAt, ...rest } = back;
-    const { id: oldId, picture: oldPicture, updatedAt: oldTime, ...expected } = map;
+    const { id, picture, updatedAt, symbols, ...rest } = back;
+    const { id: oldId, picture: oldPicture, updatedAt: oldTime, symbols: oldSymbols, ...expected } = map;
     expect(rest).toEqual(expected);
+    const withoutId = ({ id: _, ...symbol }: { id: string }) => symbol;
+    expect(symbols!.map(withoutId)).toEqual(oldSymbols!.map(withoutId));
     expect(picture.type).toBe(oldPicture.type);
     expect(new Uint8Array(await picture.arrayBuffer())).toEqual(bytes);
     expect(id).not.toBe(oldId);
@@ -64,10 +71,36 @@ describe("a map file", () => {
     ["a broken lettering style", () => fileWith({ names: [{ ...map.names![0], style: { color: "pink" } }] })],
     ["broken names", () => fileWith({ names: [{ text: 5 }] })],
     ["no size", () => fileWith({ width: 0 })],
+    ["a broken symbol", () => fileWith({ symbols: [[0, 1, 2]] })],
+    ["a symbol of an area that isn't there", () => fileWith({ symbols: [[1, 1, 2, 17, 5]] })],
+    ["a name for a symbol that isn't there", () => fileWith({ named: [[9, "Erebor"]] })],
+    ["broken lines", () => fileWith({ lines: [{ kind: "wall" }] })],
     ["a missing picture", () => fileWith({ picture: undefined })],
     ["something that isn't a picture", () => fileWith({ picture: "data:text/html;base64,AAAA" })],
   ])("refuses %s", async (_, file) => {
     await expect(readMapFile(await file())).rejects.toThrow("isn't a Fantasy Maps map");
+  });
+
+  it("writes every symbol as a few numbers", async () => {
+    const file = JSON.parse(await (await writeMapFile(map)).text());
+    expect(file.version).toBe(2);
+    expect(file.symbols).toEqual([[1, 6.5, 3, 17, 0], [0, 500, 700.2, 60, -1]]);
+    expect(file.named).toEqual([[1, "Erebor"]]);
+    expect(file.lines).toEqual([]);
+  });
+
+  it("gives a map from before symbols were saved its trees", async () => {
+    const old = await fileWith({ version: 1, symbols: undefined, named: undefined, lines: undefined });
+    const back = await readMapFile(old);
+    expect(back.symbols!.length).toBeGreaterThan(0);
+    expect(back.symbols!.every((s) => s.symbol === "tree" && s.area === "s")).toBe(true);
+    expect(back.lines).toEqual([]);
+  });
+
+  it("brings back lines", async () => {
+    const lines = [{ id: "l", kind: "river" as const, name: "Anduin", points: [[0, 0], [5, 5]] as [number, number][] }];
+    const back = await readMapFile(await writeMapFile({ ...map, lines }));
+    expect(back.lines).toEqual(lines);
   });
 
   it("refuses a picture that can't be opened", async () => {
@@ -76,7 +109,7 @@ describe("a map file", () => {
   });
 
   it("says when the file comes from a newer version of the site", async () => {
-    await expect(readMapFile(await fileWith({ version: 2 }))).rejects.toThrow("newer version");
+    await expect(readMapFile(await fileWith({ version: 3 }))).rejects.toThrow("newer version");
   });
 
   it("is named after the map", () => {

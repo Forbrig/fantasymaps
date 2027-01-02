@@ -1,6 +1,8 @@
+import { type PackedSymbols, packSymbols, unpackSymbols, withSymbols } from "./symbols";
 import {
   EDITOR_STEPS,
   type EditorMap,
+  type MapLine,
   type MapName,
   type MapShape,
   type Outline,
@@ -13,7 +15,8 @@ import {
  * EditorMap with the picture written as text.
  */
 const FORMAT = "fantasy-maps";
-const VERSION = 1;
+/** 2 added the mountains and trees, and the lines */
+const VERSION = 2;
 
 type Unknown = Record<string, unknown>;
 
@@ -26,6 +29,10 @@ export async function writeMapFile(map: EditorMap): Promise<Blob> {
     id: undefined,
     updatedAt: undefined,
     picture: await toText(map.picture),
+    // A map from before symbols were saved gets them when the file is read
+    symbols: undefined,
+    ...(map.symbols && packSymbols(map.symbols, map.shapes)),
+    lines: map.lines ?? [],
   };
   return new Blob([JSON.stringify(file)], { type: "application/json" });
 }
@@ -48,13 +55,16 @@ export async function readMapFile(file: Blob): Promise<EditorMap> {
     },
   );
   const { title, book, width, height, step, names, shapes, skipped } = data;
-  return {
+  const symbols = data.symbols && unpackSymbols({ symbols: data.symbols, named: data.named ?? [] }, shapes);
+  return withSymbols({
     title, book, width, height, step, names, shapes, skipped,
+    ...(symbols && { symbols }),
+    lines: data.lines ?? [],
     isFinished: data.isFinished,
     picture,
     id: crypto.randomUUID(),
     updatedAt: Date.now(),
-  };
+  });
 }
 
 /** "Terra dos Anões" becomes "terra-dos-anoes.map.json". */
@@ -143,7 +153,37 @@ const isShape = (v: unknown): v is MapShape =>
   isOutline(v.outline) &&
   v.outline.length > 0;
 
-const isMap = (v: Unknown): v is Unknown & Omit<EditorMap, "picture"> & { picture: string } =>
+const isWhole = (v: unknown) => Number.isInteger(v);
+
+/** `areas` is how many shapes the map has */
+const isSymbol = (areas: number) => (v: unknown) =>
+  isListOf(v, isNumber, 5) &&
+  v.length === 5 &&
+  (v[0] === 0 || v[0] === 1) &&
+  isSize(v[3]) &&
+  isWhole(v[4]) &&
+  (v[4] as number) >= -1 &&
+  (v[4] as number) < areas;
+
+const isNamed = (symbols: number) => (v: unknown) =>
+  Array.isArray(v) &&
+  v.length === 2 &&
+  isWhole(v[0]) &&
+  v[0] >= 0 &&
+  v[0] < symbols &&
+  isText(v[1]);
+
+const isLine = (v: unknown): v is MapLine =>
+  isObject(v) &&
+  isText(v.id) &&
+  (v.kind === "river" || v.kind === "road") &&
+  isText(v.name) &&
+  isListOf(v.points, isPoint, 2);
+
+type MapInFile = Omit<EditorMap, "picture" | "symbols"> &
+  Partial<PackedSymbols> & { picture: string };
+
+const isMap = (v: Unknown): v is Unknown & MapInFile =>
   isText(v.title) &&
   isText(v.book) &&
   isSize(v.width) &&
@@ -152,6 +192,9 @@ const isMap = (v: Unknown): v is Unknown & Omit<EditorMap, "picture"> & { pictur
   (v.names === null || isListOf(v.names, isName)) &&
   isListOf(v.shapes, isShape) &&
   isListOf(v.skipped, isOutline) &&
+  (v.symbols === undefined || isListOf(v.symbols, isSymbol(v.shapes.length))) &&
+  (v.named === undefined || isListOf(v.named, isNamed(Array.isArray(v.symbols) ? v.symbols.length : 0))) &&
+  (v.lines === undefined || isListOf(v.lines, isLine)) &&
   typeof v.isFinished === "boolean" &&
   isText(v.picture) &&
   PICTURE.test(v.picture as string);

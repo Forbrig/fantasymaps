@@ -66,6 +66,29 @@ export interface MapShape {
   outline: Outline;
 }
 
+/** One mountain or tree on the map. One with a name is a landmark. */
+export interface PlacedSymbol {
+  id: string;
+  symbol: "peak" | "tree";
+  /** Where it stands, in picture pixels */
+  x: number;
+  y: number;
+  /** Its size on a map 1400 pixels wide */
+  size: number;
+  /** "" unless it is a landmark */
+  name: string;
+  /** Id of the mountains or forest it belongs to. null when it stands alone */
+  area: string | null;
+}
+
+/** A river or a road. Nothing draws them yet. */
+export interface MapLine {
+  id: string;
+  kind: "river" | "road";
+  name: string;
+  points: Point[];
+}
+
 export const EDITOR_STEPS = ["names", "shapes", "finish"] as const;
 export type EditorStep = (typeof EDITOR_STEPS)[number];
 
@@ -90,6 +113,9 @@ export interface EditorMap {
   shapes: MapShape[];
   /** Suggestions the author didn't want, so they aren't offered again */
   skipped: Outline[];
+  /** Every mountain and tree. Not there on maps from before they were saved */
+  symbols?: PlacedSymbol[];
+  lines?: MapLine[];
   isFinished: boolean;
   updatedAt: number;
 }
